@@ -54,4 +54,121 @@ enum MaintenanceStatus: string
             self::CANCELLED => 'danger',
         };
     }
+
+    /**
+     * Allowed next statuses from the current status.
+     *
+     * @return array<int, self>
+     */
+    public function allowedTransitions(): array
+    {
+        return match ($this) {
+            self::DRAFT => [
+                self::DRAFT,
+                self::SUBMITTED,
+                self::VENDOR_ASSIGNED,
+                self::QUOTED,
+                self::QUOTATION_PENDING,
+                self::CANCELLED,
+            ],
+            self::SUBMITTED => [
+                self::SUBMITTED,
+                self::VENDOR_ASSIGNED,
+                self::QUOTED,
+                self::QUOTATION_PENDING,
+                self::QUOTATION_APPROVED,
+                self::IN_PROGRESS,
+                self::AUDIT_PENDING,
+                self::WORK_COMPLETED,
+                self::CANCELLED,
+            ],
+            self::VENDOR_ASSIGNED => [
+                self::VENDOR_ASSIGNED,
+                self::QUOTED,
+                self::QUOTATION_PENDING,
+                self::QUOTATION_APPROVED,
+                self::IN_PROGRESS,
+                self::AUDIT_PENDING,
+                self::WORK_COMPLETED,
+                self::CANCELLED,
+            ],
+            self::QUOTED => [
+                self::SUBMITTED,
+                self::VENDOR_ASSIGNED,
+                self::QUOTED,
+                self::QUOTATION_PENDING,
+                self::QUOTATION_APPROVED,
+                self::IN_PROGRESS,
+                self::WORK_COMPLETED,
+                self::CANCELLED,
+            ],
+            self::QUOTATION_PENDING => [
+                self::SUBMITTED,
+                self::QUOTATION_PENDING,
+                self::QUOTATION_APPROVED,
+                self::IN_PROGRESS,
+                self::CANCELLED,
+            ],
+            self::QUOTATION_APPROVED => [
+                self::SUBMITTED,
+                self::QUOTATION_APPROVED,
+                self::IN_PROGRESS,
+                self::AUDIT_PENDING,
+                self::WORK_COMPLETED,
+                self::CANCELLED,
+            ],
+            self::IN_PROGRESS => [
+                self::IN_PROGRESS,
+                self::WORK_COMPLETED,
+                self::AUDIT_PENDING,
+                self::AUDIT_APPROVED,
+                self::CANCELLED,
+            ],
+            self::AUDIT_PENDING => [
+                self::AUDIT_PENDING,
+                self::AUDIT_APPROVED,
+                self::WORK_COMPLETED,
+                self::IN_PROGRESS,
+                self::CLOSED,
+            ],
+            self::AUDIT_APPROVED => [
+                self::AUDIT_APPROVED,
+                self::WORK_COMPLETED,
+                self::INVOICED,
+                self::RESOLVED,
+                self::CLOSED,
+            ],
+            self::WORK_COMPLETED => [
+                self::WORK_COMPLETED,
+                self::AUDIT_PENDING,
+                self::AUDIT_APPROVED,
+                self::INVOICED,
+                self::RESOLVED,
+                self::CLOSED,
+            ],
+            self::INVOICED => [
+                self::INVOICED,
+                self::AUDIT_PENDING,
+                self::AUDIT_APPROVED,
+                self::RESOLVED,
+                self::CLOSED,
+            ],
+            self::RESOLVED => [
+                self::RESOLVED,
+                self::INVOICED,
+                self::CLOSED,
+            ],
+            self::CLOSED => [
+                self::CLOSED,
+            ],
+            self::CANCELLED => [
+                self::CANCELLED,
+            ],
+        };
+    }
+
+    public function canTransitionTo(self $target): bool
+    {
+        return in_array($target, $this->allowedTransitions(), true);
+    }
 }

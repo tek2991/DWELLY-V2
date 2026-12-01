@@ -130,8 +130,15 @@ class MaintenanceRequestsTable
                     ->requiresConfirmation()
                     ->modalHeading('Close Maintenance Request')
                     ->modalDescription('Are you sure you want to close this maintenance ticket?')
-                    ->visible(fn ($record) => ! in_array($record->status, [MaintenanceStatus::CLOSED, MaintenanceStatus::CANCELLED]))
+                    ->visible(fn ($record) => ! in_array($record->status, [MaintenanceStatus::CLOSED, MaintenanceStatus::CANCELLED])
+                        && (auth()->user()?->can('signOff', $record) ?? false))
                     ->action(function ($record) {
+                        abort_unless(
+                            auth()->user()?->can('signOff', $record) ?? false,
+                            403,
+                            'Unauthorized to sign off or close maintenance tickets.'
+                        );
+
                         if ($record->triggered_audit_id && $record->triggeredAudit) {
                             $auditStatus = $record->triggeredAudit->status;
                             $statusVal = $auditStatus instanceof AuditStatus ? $auditStatus->value : (string) $auditStatus;

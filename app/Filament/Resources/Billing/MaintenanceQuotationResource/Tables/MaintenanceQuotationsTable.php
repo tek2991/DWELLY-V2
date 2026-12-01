@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\Billing\MaintenanceQuotationResource\Tables;
 
-use App\Domain\Maintenance\Enums\MaintenanceStatus;
+use App\Domain\Maintenance\Services\MaintenanceBillingService;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -106,7 +106,8 @@ class MaintenanceQuotationsTable
                     ->label('Approve')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
-                    ->visible(fn ($record) => in_array($record->status, ['draft', 'pending_approval']))
+                    ->visible(fn ($record) => in_array($record->status, ['draft', 'pending_approval'])
+                        && (auth()->user()?->can('update', $record) ?? false))
                     ->form([
                         Textarea::make('approval_notes')
                             ->label('Approval Confirmation Remarks')
@@ -120,21 +121,15 @@ class MaintenanceQuotationsTable
                             ->label('Upload Approval Proof (Screenshot / Signature)'),
                     ])
                     ->action(function ($record, array $data) {
-                        $record->update([
-                            'status' => 'approved',
-                            'approved_at' => now(),
+                        abort_unless(
+                            auth()->user()?->can('update', $record) ?? false,
+                            403,
+                            'Unauthorized to approve maintenance quotations.'
+                        );
+
+                        app(MaintenanceBillingService::class)->recordClientApproval($record, [
                             'approval_notes' => $data['approval_notes'] ?? null,
                         ]);
-
-                        if ($record->maintenanceRequest) {
-                            $record->maintenanceRequest->update([
-                                'quotation_status' => 'approved',
-                                'quotation_approved_at' => now(),
-                                'quotation_approval_notes' => $data['approval_notes'] ?? null,
-                                'status' => MaintenanceStatus::QUOTATION_APPROVED,
-                            ]);
-                            $record->maintenanceRequest->syncQuotationTotals();
-                        }
 
                         Notification::make()
                             ->title('Quotation Approved')
@@ -145,7 +140,8 @@ class MaintenanceQuotationsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->visible(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'admin']) || auth()->user()?->roles->isEmpty())),
                 ]),
             ]);
     }

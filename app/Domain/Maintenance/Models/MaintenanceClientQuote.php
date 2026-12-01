@@ -5,12 +5,44 @@ namespace App\Domain\Maintenance\Models;
 use App\Domain\Shared\Models\DomainModel;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
 class MaintenanceClientQuote extends DomainModel implements HasMedia
 {
-    use InteractsWithMedia;
+    use InteractsWithMedia, LogsActivity;
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('maintenance')
+            ->logOnly([
+                'status',
+                'version',
+                'subtotal_amount',
+                'margin_percentage',
+                'margin_amount',
+                'tax_id',
+                'gst_percentage',
+                'tax_amount',
+                'total_amount',
+                'owner_amount',
+                'tenant_amount',
+                'dwelly_amount',
+                'valid_until',
+                'awarded_vendor_quote_ids',
+                'approved_at',
+                'approved_by_type',
+                'approval_channel',
+                'approval_notes',
+                'rejection_reason',
+                'rejection_action',
+            ])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
+    }
 
     protected $table = 'maintenance_client_quotes';
 
@@ -93,18 +125,21 @@ class MaintenanceClientQuote extends DomainModel implements HasMedia
     public static function generateQuoteNumber(): string
     {
         $year = date('Y');
-        $latest = static::where('quote_number', 'like', "QTE-{$year}-%")
+        $prefix = "QTE-{$year}-";
+
+        $latest = static::where('quote_number', 'like', "{$prefix}%")
             ->orderBy('quote_number', 'desc')
+            ->lockForUpdate()
             ->first();
 
-        if ($latest) {
-            $lastNumber = (int) substr($latest->quote_number, -5);
-            $newNumber = str_pad($lastNumber + 1, 5, '0', STR_PAD_LEFT);
-        } else {
-            $newNumber = '00001';
-        }
+        $nextNumber = $latest ? ((int) substr($latest->quote_number, -5)) + 1 : 1;
 
-        return "QTE-{$year}-{$newNumber}";
+        do {
+            $candidate = $prefix . str_pad((string) $nextNumber, 5, '0', STR_PAD_LEFT);
+            $nextNumber++;
+        } while (static::where('quote_number', $candidate)->exists());
+
+        return $candidate;
     }
 
     public function maintenanceRequest(): BelongsTo

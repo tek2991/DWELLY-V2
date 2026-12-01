@@ -7,6 +7,9 @@ use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * @deprecated Use App\Domain\Maintenance\Services\MaintenanceBillingService for live settlement & billing operations.
+ */
 class MaintenanceSettlementService
 {
     public function settleMaintenanceRequest(

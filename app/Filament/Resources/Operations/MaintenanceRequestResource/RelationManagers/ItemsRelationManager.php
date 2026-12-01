@@ -8,6 +8,7 @@ use App\Domain\Property\Models\PropertyUtility;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
@@ -136,22 +137,7 @@ class ItemsRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('item_name')
                     ->label('Target Item')
-                    ->state(function ($record) {
-                        if (! $record->itemable) {
-                            return 'General Property Area';
-                        }
-                        if ($record->itemable instanceof PropertyRoom) {
-                            return '🚪 Room: '.($record->itemable->custom_name ?: ($record->itemable->roomDefinition?->name ?? "Room #{$record->itemable->id}"));
-                        }
-                        if ($record->itemable instanceof PropertyInventory) {
-                            return '📦 Inventory: '.($record->itemable->inventoryType?->name ?? "Item #{$record->itemable->id}");
-                        }
-                        if ($record->itemable instanceof PropertyUtility) {
-                            return '⚡ Utility: '.($record->itemable->utilityType?->name ?? "Utility #{$record->itemable->id}");
-                        }
-
-                        return 'Item';
-                    })
+                    ->state(fn ($record) => $record->getFormattedTargetLabel())
                     ->weight('bold')
                     ->searchable(),
 
@@ -181,14 +167,7 @@ class ItemsRelationManager extends RelationManager
                             ->label('Inspect Defect Photos')
                             ->modalHeading(fn ($record) => 'Defect Photos: '.($record->issue_description ?: 'Defect Item'))
                             ->modalDescription(function ($record) {
-                                $target = 'General Property Area';
-                                if ($record->itemable instanceof PropertyRoom) {
-                                    $target = '🚪 Room: '.($record->itemable->custom_name ?: ($record->itemable->roomDefinition?->name ?? "Room #{$record->itemable->id}"));
-                                } elseif ($record->itemable instanceof PropertyInventory) {
-                                    $target = '📦 Inventory: '.($record->itemable->inventoryType?->name ?? "Item #{$record->itemable->id}");
-                                } elseif ($record->itemable instanceof PropertyUtility) {
-                                    $target = '⚡ Utility: '.($record->itemable->utilityType?->name ?? "Utility #{$record->itemable->id}");
-                                }
+                                $target = $record->getFormattedTargetLabel();
 
                                 return "Target: {$target} &bull; Click any thumbnail to open fullscreen swipe lightbox.";
                             })
@@ -212,6 +191,10 @@ class ItemsRelationManager extends RelationManager
                     ->label('Edit / Update Photos')
                     ->modalHeading('Edit Defect Item & Photos')
                     ->modalWidth('3xl')
+                    ->visible(fn (RelationManager $livewire) => ! (bool) $livewire->getOwnerRecord()?->isLocked()),
+
+                DeleteAction::make()
+                    ->requiresConfirmation()
                     ->visible(fn (RelationManager $livewire) => ! (bool) $livewire->getOwnerRecord()?->isLocked()),
 
                 ViewAction::make()

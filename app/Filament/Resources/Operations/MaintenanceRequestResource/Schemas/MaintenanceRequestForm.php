@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Operations\MaintenanceRequestResource\Schemas;
 
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
+use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Services\MaintenanceBillingService;
 use App\Domain\Property\Models\Property;
 use App\Filament\Resources\Billing\MaintenanceQuotationResource;
@@ -227,6 +228,10 @@ class MaintenanceRequestForm
                                                 return false;
                                             }
 
+                                            if (! (auth()->user()?->can('attributeFault', $record) ?? false)) {
+                                                return false;
+                                            }
+
                                             return (bool) ($record->current_client_quote_id || $record->clientQuotes()->where('status', '!=', 'archived')->exists());
                                         })
                                         ->disabled(function ($record) {
@@ -270,6 +275,12 @@ class MaintenanceRequestForm
                                             if (! $record) {
                                                 return;
                                             }
+
+                                            abort_unless(
+                                                auth()->user()?->can('attributeFault', $record) ?? false,
+                                                403,
+                                                'Unauthorized to unlock financial responsibility.'
+                                            );
 
                                             try {
                                                 app(MaintenanceBillingService::class)->archiveQuotationAndUnlock($record);
@@ -317,16 +328,17 @@ class MaintenanceRequestForm
 
                                             if ($hasActiveTenant) {
                                                 $options['tenant'] = '🏠 Tenant Pays';
+                                                $options['split'] = '🤝 Split (Owner & Tenant)';
                                             }
 
                                             $options['dwelly'] = '🏢 Dwelly Absorbed (Internal Expense)';
 
                                             return $options;
                                         })
-                                        ->required()
+                                        ->required(fn ($record) => auth()->user()?->can('attributeFault', $record ?? new MaintenanceRequest()) ?? false)
                                         ->live()
-                                        ->disabled(fn ($record) => (bool) ($record && ($record->isLocked() || $record->current_client_quote_id || $record->clientQuotes()->where('status', '!=', 'archived')->exists())))
-                                        ->dehydrated()
+                                        ->disabled(fn ($record) => (bool) (($record && ($record->isLocked() || $record->current_client_quote_id || $record->clientQuotes()->where('status', '!=', 'archived')->exists())) || ! (auth()->user()?->can('attributeFault', $record ?? new MaintenanceRequest()) ?? false)))
+                                        ->dehydrated(fn ($record) => auth()->user()?->can('attributeFault', $record ?? new MaintenanceRequest()) ?? false)
                                         ->afterStateUpdated(function ($state, Set $set) {
                                             if (in_array($state, ['dwelly', PayerType::DWELLY->value, PayerType::DWELLY_DIRECT_ABSORBED->value])) {
                                                 $set('is_direct_vendor', 0);
@@ -335,6 +347,10 @@ class MaintenanceRequestForm
                                             }
                                         })
                                         ->helperText(function (Get $get, $record) {
+                                            if (! (auth()->user()?->can('attributeFault', $record ?? new MaintenanceRequest()) ?? false)) {
+                                                return '🔒 Financial responsibility attribution requires Operations Manager or City Manager permission.';
+                                            }
+
                                             if ($record && $record->isLocked()) {
                                                 return '🔒 Locked: Financial responsibility cannot be changed because repairs have been authorized / in progress.';
                                             }
@@ -377,11 +393,15 @@ class MaintenanceRequestForm
                                         ->formatStateUsing(fn ($state) => $state === null ? 0 : ($state ? 1 : 0))
                                         ->dehydrateStateUsing(fn ($state) => (bool) $state)
                                         ->default(0)
-                                        ->required()
+                                        ->required(fn ($record) => auth()->user()?->can('attributeFault', $record ?? new MaintenanceRequest()) ?? false)
                                         ->live()
-                                        ->disabled(fn ($record) => (bool) ($record && ($record->isLocked() || $record->current_client_quote_id || $record->clientQuotes()->where('status', '!=', 'archived')->exists())))
-                                        ->dehydrated()
+                                        ->disabled(fn ($record) => (bool) (($record && ($record->isLocked() || $record->current_client_quote_id || $record->clientQuotes()->where('status', '!=', 'archived')->exists())) || ! (auth()->user()?->can('attributeFault', $record ?? new MaintenanceRequest()) ?? false)))
+                                        ->dehydrated(fn ($record) => auth()->user()?->can('attributeFault', $record ?? new MaintenanceRequest()) ?? false)
                                         ->helperText(function (Get $get, $record) {
+                                            if (! (auth()->user()?->can('attributeFault', $record ?? new MaintenanceRequest()) ?? false)) {
+                                                return '🔒 Execution route requires Operations Manager or City Manager permission.';
+                                            }
+
                                             if ($record && $record->isLocked()) {
                                                 return '🔒 Locked: Execution route cannot be modified because repairs have been authorized / in progress.';
                                             }

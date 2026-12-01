@@ -8,9 +8,9 @@ use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Services\MaintenanceAuditTriggerService;
 use App\Domain\Maintenance\Services\MaintenanceBillingService;
-use App\Domain\Property\Models\PropertyInventory;
-use App\Domain\Property\Models\PropertyRoom;
 use App\Filament\Resources\Operations\AuditResource;
+use Tek2991\Accounting\Models\Bill;
+use Tek2991\Accounting\Models\Invoice;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
@@ -150,6 +150,11 @@ class VerificationAuditRelationManager extends RelationManager
             ->visible(function (RelationManager $livewire) {
                 $ticket = $livewire->getOwnerRecord();
                 if (! $ticket) {
+                    return false;
+                }
+
+                $user = auth()->user();
+                if (! ($user?->can('superviseRepair', $ticket) || $user?->can('signOff', $ticket))) {
                     return false;
                 }
 
@@ -360,6 +365,13 @@ class VerificationAuditRelationManager extends RelationManager
             ])
             ->action(function (array $data, RelationManager $livewire) {
                 $ticket = $livewire->getOwnerRecord();
+                $user = auth()->user();
+                abort_unless(
+                    $ticket && ($user?->can('superviseRepair', $ticket) || $user?->can('signOff', $ticket)),
+                    403,
+                    'Unauthorized to record work completion.'
+                );
+
                 $ticket = $ticket->fresh(['items.media']);
 
                 if (! $ticket || $ticket->items->isEmpty()) {
@@ -380,12 +392,7 @@ class VerificationAuditRelationManager extends RelationManager
                     $hasAction = filled($item->repair_action);
 
                     if (! $hasPhotos || ! $hasAction) {
-                        $targetName = 'Item #' . $itemNum;
-                        if ($item->itemable instanceof PropertyRoom) {
-                            $targetName = $item->itemable->custom_name ?: ($item->itemable->roomDefinition?->name ?? "Room #{$itemNum}");
-                        } elseif ($item->itemable instanceof PropertyInventory) {
-                            $targetName = $item->itemable->inventoryType?->name ?? "Inventory #{$itemNum}";
-                        }
+                        $targetName = $item->itemable ? $item->getFormattedTargetLabel(false) : ('Item #' . $itemNum);
                         $missing = [];
                         if (! $hasAction) {
                             $missing[] = 'resolution notes';
@@ -464,7 +471,18 @@ class VerificationAuditRelationManager extends RelationManager
                 if (! $ticket || $ticket->is_direct_vendor || (bool) $ticket->payer_type?->isDwellyAbsorbed()) {
                     return false;
                 }
-                $hasInvoice = filled($ticket->owner_invoice_id) || filled($ticket->tenant_invoice_id);
+
+                if (! (auth()->user()?->can('create', Invoice::class) ?? false)) {
+                    return false;
+                }
+
+                $payerVal = $ticket->payer_type instanceof PayerType
+                    ? $ticket->payer_type->value
+                    : (string) $ticket->payer_type;
+
+                $hasInvoice = in_array($payerVal, ['split', 'dwelly_invoice_split'])
+                    ? (filled($ticket->owner_invoice_id) && filled($ticket->tenant_invoice_id))
+                    : (filled($ticket->owner_invoice_id) || filled($ticket->tenant_invoice_id));
 
                 return ! $hasInvoice && ($ticket->isWorkCompleted() || $ticket->hasClientAcceptance());
             })
@@ -502,29 +520,48 @@ class VerificationAuditRelationManager extends RelationManager
                     ->columnSpanFull(),
             ])
             ->action(function (array $data, RelationManager $livewire) {
+                abort_unless(
+                    auth()->user()?->can('create', Invoice::class) ?? false,
+                    403,
+                    'Unauthorized to generate client invoices.'
+                );
+
                 $ticket = $livewire->getOwnerRecord();
                 $billingService = app(MaintenanceBillingService::class);
                 $payerVal = $ticket->payer_type instanceof PayerType
                     ? $ticket->payer_type->value
                     : (string) $ticket->payer_type;
 
-                $billType = match ($payerVal) {
-                    'tenant' => 'tenant_invoice',
-                    default => 'owner_invoice',
-                };
+                $options = [
+                    'issue_date' => $data['issue_date'] ?? now()->toDateString(),
+                    'due_date' => $data['due_date'] ?? now()->addDays(7)->toDateString(),
+                    'notes' => $data['notes'] ?? null,
+                ];
 
                 try {
-                    $invoice = $billingService->createMaintenanceInvoice($ticket, $billType, [], [
-                        'issue_date' => $data['issue_date'] ?? now()->toDateString(),
-                        'due_date' => $data['due_date'] ?? now()->addDays(7)->toDateString(),
-                        'notes' => $data['notes'] ?? null,
-                    ]);
-                    $ticket->update(['status' => MaintenanceStatus::INVOICED]);
-                    Notification::make()
-                        ->title('Client Invoice Created (Draft)')
-                        ->body("Draft Invoice #{$invoice->invoice_number} (₹" . number_format((float) $invoice->grand_total, 2) . ') created and sent to Accounting for review & posting.')
-                        ->success()
-                        ->send();
+                    if (in_array($payerVal, ['split', 'dwelly_invoice_split'])) {
+                        $invoices = $billingService->createSplitMaintenanceInvoices($ticket, $options);
+                        $ticket->update(['status' => MaintenanceStatus::INVOICED]);
+                        $invoiceRefs = collect($invoices)->map(fn ($inv) => "#{$inv->invoice_number} (₹" . number_format((float) $inv->grand_total, 2) . ')')->implode(', ');
+                        Notification::make()
+                            ->title('Split Client Invoices Created (Draft)')
+                            ->body("Draft Invoices {$invoiceRefs} created and sent to Accounting for review & posting.")
+                            ->success()
+                            ->send();
+                    } else {
+                        $billType = match ($payerVal) {
+                            'tenant', 'tenant_direct', 'dwelly_invoice_tenant' => 'tenant_invoice',
+                            default => 'owner_invoice',
+                        };
+
+                        $invoice = $billingService->createMaintenanceInvoice($ticket, $billType, [], $options);
+                        $ticket->update(['status' => MaintenanceStatus::INVOICED]);
+                        Notification::make()
+                            ->title('Client Invoice Created (Draft)')
+                            ->body("Draft Invoice #{$invoice->invoice_number} (₹" . number_format((float) $invoice->grand_total, 2) . ') created and sent to Accounting for review & posting.')
+                            ->success()
+                            ->send();
+                    }
                 } catch (\Throwable $e) {
                     Notification::make()
                         ->title('Invoice Generation Error')
@@ -552,6 +589,10 @@ class VerificationAuditRelationManager extends RelationManager
             ->visible(function (RelationManager $livewire) {
                 $ticket = $livewire->getOwnerRecord();
                 if (! $ticket || $ticket->is_direct_vendor) {
+                    return false;
+                }
+
+                if (! (auth()->user()?->can('create', Bill::class) ?? false)) {
                     return false;
                 }
 
@@ -596,6 +637,12 @@ class VerificationAuditRelationManager extends RelationManager
                     ->columnSpanFull(),
             ])
             ->action(function (array $data, RelationManager $livewire) {
+                abort_unless(
+                    auth()->user()?->can('create', Bill::class) ?? false,
+                    403,
+                    'Unauthorized to generate vendor bills.'
+                );
+
                 $ticket = $livewire->getOwnerRecord();
                 $billingService = app(MaintenanceBillingService::class);
 
@@ -638,8 +685,9 @@ class VerificationAuditRelationManager extends RelationManager
         $payerVal = $ticket->payer_type instanceof PayerType ? $ticket->payer_type->value : (string) $ticket->payer_type;
 
         $partyName = match ($payerVal) {
-            'tenant' => $ticket->tenant?->display_name ?: ($ticket->tenant?->name ?: 'Tenant'),
-            'dwelly' => 'Dwelly Operations (Absorbed)',
+            'tenant', 'tenant_direct', 'dwelly_invoice_tenant' => $ticket->tenant?->display_name ?: ($ticket->tenant?->name ?: 'Tenant'),
+            'split', 'dwelly_invoice_split' => ($ticket->owner?->display_name ?: 'Owner') . ' & ' . ($ticket->tenant?->display_name ?: 'Tenant') . ' (Split)',
+            'dwelly', 'dwelly_direct_absorbed' => 'Dwelly Operations (Absorbed)',
             default => $ticket->owner?->display_name ?: ($ticket->owner?->name ?: 'Property Owner'),
         };
 
@@ -650,7 +698,42 @@ class VerificationAuditRelationManager extends RelationManager
         $itemsHtml = '';
         $totalAmount = 0;
 
-        if ($quote && $quote->items->isNotEmpty()) {
+        $gstPct = (float) ($quote?->gst_percentage ?: 18.0);
+        $taxAmount = 0.0;
+        $isSplit = in_array($payerVal, ['split', 'dwelly_invoice_split']);
+
+        if ($isSplit) {
+            $ownerShare = (float) ($quote?->owner_amount > 0 ? $quote->owner_amount : $ticket->owner_amount);
+            $tenantShare = (float) ($quote?->tenant_amount > 0 ? $quote->tenant_amount : $ticket->tenant_amount);
+            $grossSplit = $ownerShare + $tenantShare;
+
+            if ($grossSplit <= 0) {
+                $grossSplit = (float) ($quote?->total_amount ?: $ticket->total_cost);
+                $ownerShare = round($grossSplit / 2, 2);
+                $tenantShare = round($grossSplit - $ownerShare, 2);
+            }
+
+            $ownerPreTax = $gstPct > 0 ? round($ownerShare / (1 + ($gstPct / 100)), 2) : $ownerShare;
+            $tenantPreTax = $gstPct > 0 ? round($tenantShare / (1 + ($gstPct / 100)), 2) : $tenantShare;
+            $totalAmount = $ownerPreTax + $tenantPreTax;
+            $taxAmount = round($grossSplit - $totalAmount, 2);
+
+            $ownerPreFmt = number_format($ownerPreTax, 2);
+            $tenantPreFmt = number_format($tenantPreTax, 2);
+            $itemsHtml .= "
+                <tr style='border-bottom: 1px solid rgba(0,0,0,0.06);'>
+                    <td style='padding: 6px 8px; font-size: 12px; color: #111827;'>Owner Invoice Share: " . e($ticket->title) . "</td>
+                    <td style='padding: 6px 8px; font-size: 12px; text-align: center; color: #4b5563;'>1</td>
+                    <td style='padding: 6px 8px; font-size: 12px; text-align: right; color: #4b5563;'>₹{$ownerPreFmt}</td>
+                    <td style='padding: 6px 8px; font-size: 12px; text-align: right; font-weight: 600; color: #111827;'>₹{$ownerPreFmt}</td>
+                </tr>
+                <tr style='border-bottom: 1px solid rgba(0,0,0,0.06);'>
+                    <td style='padding: 6px 8px; font-size: 12px; color: #111827;'>Tenant Invoice Share: " . e($ticket->title) . "</td>
+                    <td style='padding: 6px 8px; font-size: 12px; text-align: center; color: #4b5563;'>1</td>
+                    <td style='padding: 6px 8px; font-size: 12px; text-align: right; color: #4b5563;'>₹{$tenantPreFmt}</td>
+                    <td style='padding: 6px 8px; font-size: 12px; text-align: right; font-weight: 600; color: #111827;'>₹{$tenantPreFmt}</td>
+                </tr>";
+        } elseif ($quote && $quote->items->isNotEmpty()) {
             $isFullAmount = ($payerVal === 'owner' && (float) $quote->owner_amount == (float) $quote->total_amount) ||
                 ($payerVal === 'tenant' && (float) $quote->tenant_amount == (float) $quote->total_amount);
 
@@ -670,12 +753,14 @@ class VerificationAuditRelationManager extends RelationManager
                 }
             } else {
                 $cost = match ($payerVal) {
-                    'tenant' => (float) $quote->tenant_amount > 0 ? (float) $quote->tenant_amount : (float) $quote->total_amount,
-                    'owner' => (float) $quote->owner_amount > 0 ? (float) $quote->owner_amount : (float) $quote->total_amount,
+                    'tenant', 'tenant_direct', 'dwelly_invoice_tenant' => (float) $quote->tenant_amount > 0 ? (float) $quote->tenant_amount : (float) $quote->total_amount,
+                    'owner', 'owner_direct', 'dwelly_invoice_owner' => (float) $quote->owner_amount > 0 ? (float) $quote->owner_amount : (float) $quote->total_amount,
                     default => (float) $quote->total_amount,
                 };
-                $totalAmount = $cost;
-                $costFmt = number_format($cost, 2);
+                $preTax = $gstPct > 0 ? round($cost / (1 + ($gstPct / 100)), 2) : $cost;
+                $totalAmount = $preTax;
+                $taxAmount = round($cost - $preTax, 2);
+                $costFmt = number_format($preTax, 2);
                 $itemsHtml .= "
                     <tr style='border-bottom: 1px solid rgba(0,0,0,0.06);'>
                         <td style='padding: 6px 8px; font-size: 12px; color: #111827;'>Maintenance Service Share: " . e($ticket->title) . "</td>
@@ -686,8 +771,8 @@ class VerificationAuditRelationManager extends RelationManager
             }
         } else {
             $cost = match ($payerVal) {
-                'tenant' => $ticket->tenant_amount > 0 ? (float) $ticket->tenant_amount : (float) $ticket->total_cost,
-                'owner' => $ticket->owner_amount > 0 ? (float) $ticket->owner_amount : (float) $ticket->total_cost,
+                'tenant', 'tenant_direct', 'dwelly_invoice_tenant' => $ticket->tenant_amount > 0 ? (float) $ticket->tenant_amount : (float) $ticket->total_cost,
+                'owner', 'owner_direct', 'dwelly_invoice_owner' => $ticket->owner_amount > 0 ? (float) $ticket->owner_amount : (float) $ticket->total_cost,
                 default => (float) $ticket->total_cost,
             };
             $totalAmount = $cost;
@@ -701,12 +786,12 @@ class VerificationAuditRelationManager extends RelationManager
                 </tr>";
         }
 
-        $taxAmount = 0.0;
-        $gstPct = (float) ($quote?->gst_percentage ?: 18.0);
-        if ($quote && (float) $quote->tax_amount > 0) {
-            $taxAmount = (float) $quote->tax_amount;
-        } elseif ($totalAmount > 0) {
-            $taxAmount = round($totalAmount * ($gstPct / 100), 2);
+        if ($taxAmount === 0.0) {
+            if ($quote && (float) $quote->tax_amount > 0) {
+                $taxAmount = (float) $quote->tax_amount;
+            } elseif ($totalAmount > 0) {
+                $taxAmount = round($totalAmount * ($gstPct / 100), 2);
+            }
         }
 
         $grandTotal = $totalAmount + $taxAmount;
@@ -879,7 +964,19 @@ class VerificationAuditRelationManager extends RelationManager
             ->button()
             ->size('sm')
             ->record(fn(RelationManager $livewire) => $livewire->getOwnerRecord())
-            ->visible(fn(RelationManager $livewire) => (bool) ($livewire->getOwnerRecord()?->isWorkCompleted() || $livewire->getOwnerRecord()?->hasClientAcceptance()))
+            ->visible(function (RelationManager $livewire) {
+                $ticket = $livewire->getOwnerRecord();
+                if (! $ticket) {
+                    return false;
+                }
+
+                $user = auth()->user();
+                if (! ($user?->can('superviseRepair', $ticket) || $user?->can('signOff', $ticket))) {
+                    return false;
+                }
+
+                return (bool) ($ticket->isWorkCompleted() || $ticket->hasClientAcceptance());
+            })
             ->modalHeading('Paying Party Acceptance Proof & Remarks')
             ->modalDescription('View, upload, or update client acceptance proof documents (signed sheets, WhatsApp confirmations, emails) and sign-off notes.')
             ->modalSubmitActionLabel('Save Acceptance Proof')
@@ -962,6 +1059,12 @@ class VerificationAuditRelationManager extends RelationManager
             ])
             ->action(function (array $data, RelationManager $livewire) {
                 $ticket = $livewire->getOwnerRecord();
+                $user = auth()->user();
+                abort_unless(
+                    $ticket && ($user?->can('superviseRepair', $ticket) || $user?->can('signOff', $ticket)),
+                    403,
+                    'Unauthorized to manage client acceptance proof.'
+                );
 
                 $ticket->update([
                     'client_accepted_by_name' => $data['client_accepted_by_name'] ?? $ticket->client_accepted_by_name,
@@ -1009,6 +1112,10 @@ class VerificationAuditRelationManager extends RelationManager
                     return false;
                 }
 
+                if (! (auth()->user()?->can('create', Audit::class) ?? false)) {
+                    return false;
+                }
+
                 $statusVal = $ticket->status instanceof MaintenanceStatus ? $ticket->status->value : (string) $ticket->status;
 
                 return empty($ticket->triggered_audit_id) && ! in_array($statusVal, [
@@ -1021,6 +1128,12 @@ class VerificationAuditRelationManager extends RelationManager
             ->modalDescription('Trigger an optional on-site verification audit for quality inspectors to inspect the completed physical repairs.')
             ->modalSubmitActionLabel('Trigger Audit')
             ->action(function (RelationManager $livewire) {
+                abort_unless(
+                    auth()->user()?->can('create', Audit::class) ?? false,
+                    403,
+                    'Unauthorized to trigger quality verification audits.'
+                );
+
                 $ticket = $livewire->getOwnerRecord();
                 $ticket->loadMissing('items');
 

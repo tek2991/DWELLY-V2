@@ -22,15 +22,21 @@
     $payerLabel = $ticket->payer_type?->getLabel() ?? ucfirst((string) ($ticket->payer_type ?? 'N/A'));
 
     $payerName = match ($payerVal) {
-        'owner' => $ticket->owner?->display_name ?: ($ticket->owner?->name ?: 'Property Owner'),
-        'tenant' => $ticket->tenant?->display_name ?: ($ticket->tenant?->name ?: 'Tenant'),
-        'dwelly' => 'Dwelly Operations (Absorbed)',
+        'owner', 'owner_direct', 'dwelly_invoice_owner' => $ticket->owner?->display_name ?: ($ticket->owner?->name ?: 'Property Owner'),
+        'tenant', 'tenant_direct', 'dwelly_invoice_tenant' => $ticket->tenant?->display_name ?: ($ticket->tenant?->name ?: 'Tenant'),
+        'split', 'dwelly_invoice_split' => ($ticket->owner?->display_name ?: 'Owner') . ' & ' . ($ticket->tenant?->display_name ?: 'Tenant'),
+        'dwelly', 'dwelly_direct_absorbed' => 'Dwelly Operations (Absorbed)',
         default => 'Paying Party',
     };
 
-    // Client Invoice
-    $invoice = $ticket->ownerInvoice ?? $ticket->tenantInvoice;
-    $clientInvoiceTotal = $invoice ? (float) $invoice->grand_total : ($isDwelly || $isDirect ? 0.00 : (float) ($ticket->total_client_cost ?: $ticket->total_cost));
+    // Client Invoice(s)
+    $ownerInvoice = $ticket->ownerInvoice;
+    $tenantInvoice = $ticket->tenantInvoice;
+    $invoices = collect([$ownerInvoice, $tenantInvoice])->filter()->unique('id');
+    $invoice = $ownerInvoice ?? $tenantInvoice;
+    $clientInvoiceTotal = $invoices->isNotEmpty()
+        ? (float) $invoices->sum('grand_total')
+        : ($isDwelly || $isDirect ? 0.00 : (float) ($ticket->total_client_cost ?: $ticket->total_cost));
     $invoiceNumber = $invoice?->invoice_number;
     $invoiceStatus = $invoice?->status instanceof \BackedEnum ? $invoice->status->value : (string) ($invoice?->status ?? '');
 
@@ -131,14 +137,16 @@
                     <span style="font-size: 1.375rem; font-weight: 800; color: {{ $isDwelly ? '#059669' : ($invoice ? '#111827' : '#1e40af') }}; letter-spacing: -0.02em;">
                         ₹{{ number_format($clientInvoiceTotal, 2) }}
                     </span>
-                    @if($invoice)
-                        <a href="{{ route('billing.invoice.pdf', $invoice) }}"
-                           target="_blank"
-                           style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; font-weight: 700; font-family: monospace; color: #2563eb; text-decoration: underline;"
-                           title="Download Invoice PDF">
-                            <span>{{ $invoiceNumber }}</span>
-                            <svg style="width: 0.75rem; height: 0.75rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                        </a>
+                    @if($invoices->isNotEmpty())
+                        @foreach($invoices as $inv)
+                            <a href="{{ route('billing.invoice.pdf', $inv) }}"
+                               target="_blank"
+                               style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; font-weight: 700; font-family: monospace; color: #2563eb; text-decoration: underline;"
+                               title="Download Invoice PDF">
+                                <span>{{ $inv->invoice_number }}</span>
+                                <svg style="width: 0.75rem; height: 0.75rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </a>
+                        @endforeach
                     @endif
                 </div>
 

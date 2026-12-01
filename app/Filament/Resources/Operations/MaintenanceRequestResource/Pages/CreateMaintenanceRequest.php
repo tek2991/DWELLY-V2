@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Operations\MaintenanceRequestResource\Pages;
 
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
+use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Filament\Resources\Operations\MaintenanceRequestResource;
 use Filament\Resources\Pages\CreateRecord;
 
@@ -21,17 +22,11 @@ class CreateMaintenanceRequest extends CreateRecord
             $data['assigned_at'] = now();
         }
 
-        return $data;
-    }
-
-    protected function afterCreate(): void
-    {
-        $record = $this->getRecord();
-        if ($record->items()->count() === 0) {
-            $record->items()->create([
-                'status' => 'pending',
-            ]);
+        if (! (auth()->user()?->can('attributeFault', new MaintenanceRequest()) ?? false)) {
+            unset($data['payer_type'], $data['is_direct_vendor']);
         }
+
+        return $data;
     }
 
     protected function getRedirectUrl(): string

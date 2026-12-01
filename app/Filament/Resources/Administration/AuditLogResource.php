@@ -3,6 +3,10 @@
 namespace App\Filament\Resources\Administration;
 
 use App\Domain\Auth\Enums\RoleName;
+use App\Domain\Maintenance\Models\MaintenanceClientQuote;
+use App\Domain\Maintenance\Models\MaintenanceRequest;
+use App\Domain\Maintenance\Models\MaintenanceRequestItem;
+use App\Domain\Maintenance\Models\MaintenanceVendorQuote;
 use App\Domain\Property\Models\Property;
 use App\Filament\Clusters\AdministrationCluster;
 use App\Filament\Resources\Administration\AuditLogResource\Pages;
@@ -107,7 +111,10 @@ class AuditLogResource extends Resource
                 'App\Domain\Finance\Models\OwnerPayoutItem',
                 'App\Domain\Billing\Models\RentDemand',
                 'App\Domain\Billing\Models\RentCollection',
-                'App\Domain\Billing\Models\MaintenanceQuotation',
+                MaintenanceRequest::class,
+                MaintenanceClientQuote::class,
+                MaintenanceVendorQuote::class,
+                MaintenanceRequestItem::class,
                 'App\Domain\Agreement\Models\TenantDeboarding',
                 'Dwelly\Accounting\Models\Transaction',
                 'Dwelly\Accounting\Models\Entry',

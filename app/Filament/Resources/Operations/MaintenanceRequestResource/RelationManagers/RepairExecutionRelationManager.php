@@ -68,22 +68,7 @@ class RepairExecutionRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('item_name')
                     ->label('Target Item')
-                    ->state(function ($record) {
-                        if (! $record->itemable) {
-                            return 'General Property Area';
-                        }
-                        if ($record->itemable instanceof PropertyRoom) {
-                            return '🚪 '.($record->itemable->custom_name ?: ($record->itemable->roomDefinition?->name ?? "Room #{$record->itemable->id}"));
-                        }
-                        if ($record->itemable instanceof PropertyInventory) {
-                            return '📦 '.($record->itemable->inventoryType?->name ?? "Item #{$record->itemable->id}");
-                        }
-                        if ($record->itemable instanceof PropertyUtility) {
-                            return '⚡ '.($record->itemable->utilityType?->name ?? "Utility #{$record->itemable->id}");
-                        }
-
-                        return 'Item';
-                    })
+                    ->state(fn ($record) => $record->getFormattedTargetLabel(false))
                     ->weight('bold'),
 
                 TextColumn::make('issue_description')
@@ -110,14 +95,7 @@ class RepairExecutionRelationManager extends RelationManager
                             ->label('Inspect Evidence Photos')
                             ->modalHeading(fn (MaintenanceRequestItem $record) => 'Evidence & Proof: '.($record->issue_description ?: 'Defect Item'))
                             ->modalDescription(function (MaintenanceRequestItem $record) {
-                                $target = 'General Property Area';
-                                if ($record->itemable instanceof PropertyRoom) {
-                                    $target = '🚪 Room: '.($record->itemable->custom_name ?: ($record->itemable->roomDefinition?->name ?? "Room #{$record->itemable->id}"));
-                                } elseif ($record->itemable instanceof PropertyInventory) {
-                                    $target = '📦 Inventory: '.($record->itemable->inventoryType?->name ?? "Item #{$record->itemable->id}");
-                                } elseif ($record->itemable instanceof PropertyUtility) {
-                                    $target = '⚡ Utility: '.($record->itemable->utilityType?->name ?? "Utility #{$record->itemable->id}");
-                                }
+                                $target = $record->getFormattedTargetLabel();
 
                                 return "Target: {$target} &bull; Click any thumbnail to launch fullscreen swipe lightbox.";
                             })
@@ -165,14 +143,7 @@ class RepairExecutionRelationManager extends RelationManager
                     ->color('primary')
                     ->modalHeading(fn (MaintenanceRequestItem $record) => 'Reported Defect: '.($record->issue_description ?: 'Defect Item'))
                     ->modalDescription(function (MaintenanceRequestItem $record) {
-                        $target = 'General Property Area';
-                        if ($record->itemable instanceof PropertyRoom) {
-                            $target = '🚪 Room: '.($record->itemable->custom_name ?: ($record->itemable->roomDefinition?->name ?? "Room #{$record->itemable->id}"));
-                        } elseif ($record->itemable instanceof PropertyInventory) {
-                            $target = '📦 Inventory: '.($record->itemable->inventoryType?->name ?? "Item #{$record->itemable->id}");
-                        } elseif ($record->itemable instanceof PropertyUtility) {
-                            $target = '⚡ Utility: '.($record->itemable->utilityType?->name ?? "Utility #{$record->itemable->id}");
-                        }
+                        $target = $record->getFormattedTargetLabel();
 
                         return "Target Location: {$target}";
                     })

@@ -6,13 +6,35 @@ use App\Domain\Party\Models\Party;
 use App\Domain\Party\Models\VendorTrade;
 use App\Domain\Shared\Models\DomainModel;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Tek2991\Accounting\Models\Bill;
 
 class MaintenanceVendorQuote extends DomainModel implements HasMedia
 {
-    use InteractsWithMedia;
+    use InteractsWithMedia, LogsActivity;
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('maintenance')
+            ->logOnly([
+                'vendor_party_id',
+                'trade_title',
+                'vendor_quote_number',
+                'quoted_cost',
+                'final_cost',
+                'status',
+                'is_awarded',
+                'work_order_number',
+                'work_order_issued_at',
+                'bill_id',
+            ])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
+    }
 
     protected $table = 'maintenance_vendor_quotes';
 

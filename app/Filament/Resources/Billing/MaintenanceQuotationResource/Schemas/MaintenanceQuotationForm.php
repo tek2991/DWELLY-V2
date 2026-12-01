@@ -742,18 +742,19 @@ class MaintenanceQuotationForm
                             $pct = $totalItems > 0 ? round(($coveredItemsCount / $totalItems) * 100) : 0;
                             $allCovered = $coveredItemsCount >= $totalItems;
 
+                            $vendorPartyIds = collect($items)->pluck('vendor_party_id')->filter()->unique()->values()->all();
+                            $vendorQuoteIds = collect($items)->pluck('vendor_quote_id')->filter()->unique()->values()->all();
+                            $partiesById = ! empty($vendorPartyIds)
+                                ? Party::whereIn('id', $vendorPartyIds)->pluck('display_name', 'id')
+                                : collect();
+                            $vendorQuotesById = ! empty($vendorQuoteIds)
+                                ? MaintenanceVendorQuote::with('vendor')->whereIn('id', $vendorQuoteIds)->get()->keyBy('id')
+                                : collect();
+
                             $cardsHtml = '';
                             foreach ($ticketItems as $item) {
                                 $isCovered = ! empty($coverageMap[$item->id]);
-
-                                $locationName = 'General Property Area';
-                                if ($item->itemable instanceof \App\Domain\Property\Models\PropertyRoom) {
-                                    $locationName = '🚪 ' . ($item->itemable->custom_name ?: ($item->itemable->roomDefinition?->name ?? "Room #{$item->itemable->id}"));
-                                } elseif ($item->itemable instanceof \App\Domain\Property\Models\PropertyInventory) {
-                                    $locationName = '📦 ' . ($item->itemable->inventoryType?->name ?? "Item #{$item->itemable->id}");
-                                } elseif ($item->itemable instanceof \App\Domain\Property\Models\PropertyUtility) {
-                                    $locationName = '⚡ ' . ($item->itemable->utilityType?->name ?? "Utility #{$item->itemable->id}");
-                                }
+                                $locationName = $item->getFormattedTargetLabel(false);
 
                                 $issue = $item->issue_description ?: 'Reported Defect';
                                 $action = $item->repair_action ? ucfirst(strtolower($item->repair_action)) : null;
@@ -770,9 +771,9 @@ class MaintenanceQuotationForm
 
                                         if (! $vendorName) {
                                             if ($li['vendor_party_id']) {
-                                                $vendorName = Party::find($li['vendor_party_id'])?->display_name;
+                                                $vendorName = $partiesById[$li['vendor_party_id']] ?? null;
                                             } elseif ($li['vendor_quote_id']) {
-                                                $vendorName = MaintenanceVendorQuote::find($li['vendor_quote_id'])?->vendor?->display_name;
+                                                $vendorName = $vendorQuotesById->get($li['vendor_quote_id'])?->vendor?->display_name;
                                             }
                                         }
                                     }
@@ -1225,10 +1226,19 @@ class MaintenanceQuotationForm
                                     $vPartyId = $get('vendor_party_id');
                                     $vQuoteId = $get('vendor_quote_id');
 
+                                    static $partyNameCache = [];
+                                    static $vendorQuoteNameCache = [];
+
                                     if ($vPartyId) {
-                                        $vendorName = Party::find($vPartyId)?->display_name ?? '—';
+                                        if (! array_key_exists($vPartyId, $partyNameCache)) {
+                                            $partyNameCache[$vPartyId] = Party::find($vPartyId)?->display_name ?? '—';
+                                        }
+                                        $vendorName = $partyNameCache[$vPartyId];
                                     } elseif ($vQuoteId) {
-                                        $vendorName = MaintenanceVendorQuote::find($vQuoteId)?->vendor?->display_name ?? '—';
+                                        if (! array_key_exists($vQuoteId, $vendorQuoteNameCache)) {
+                                            $vendorQuoteNameCache[$vQuoteId] = MaintenanceVendorQuote::with('vendor')->find($vQuoteId)?->vendor?->display_name ?? '—';
+                                        }
+                                        $vendorName = $vendorQuoteNameCache[$vQuoteId];
                                     }
 
                                     $marginColor = $marginAmount >= 0 ? '#16a34a' : '#dc2626';
@@ -1626,6 +1636,12 @@ class MaintenanceQuotationForm
                             if (! $record) return false;
                             if (! empty($record->awarded_vendor_quote_ids)) return false;
 
+                            $user = auth()->user();
+                            $canIssue = $record->maintenanceRequest
+                                ? ($user?->can('issueWorkOrder', $record->maintenanceRequest) ?? false)
+                                : ($user?->can('update', $record) ?? false);
+                            if (! $canIssue) return false;
+
                             $isDwelly = (bool) $record->maintenanceRequest?->payer_type?->isDwellyAbsorbed();
                             if ($isDwelly) {
                                 return $record->vendorQuotes()->count() > 0;
@@ -1678,6 +1694,12 @@ class MaintenanceQuotationForm
                         })
                         ->modalSubmitActionLabel('Confirm & Issue Work Orders')
                         ->action(function ($record, $livewire) {
+                            $user = auth()->user();
+                            $canIssue = $record?->maintenanceRequest
+                                ? ($user?->can('issueWorkOrder', $record->maintenanceRequest) ?? false)
+                                : ($user?->can('update', $record) ?? false);
+                            abort_unless($canIssue, 403, 'Unauthorized to issue vendor work orders.');
+
                             $selectedIds = $livewire->data['awarded_vendor_quote_ids'] ?? $record->awarded_vendor_quote_ids ?? [];
                             $selectedIds = (array) $selectedIds;
 
@@ -2285,7 +2307,9 @@ class MaintenanceQuotationForm
             ->color('success')
             ->button()
             ->size('sm')
-            ->visible(fn ($record) => $record && in_array($record->status, ['draft', 'pending_approval']))
+            ->visible(fn ($record) => $record
+                && in_array($record->status, ['draft', 'pending_approval'])
+                && (auth()->user()?->can('update', $record) ?? false))
             ->requiresConfirmation()
             ->modalHeading('Approve Client Quotation')
             ->modalDescription(function ($record) {
@@ -2302,6 +2326,12 @@ class MaintenanceQuotationForm
             })
             ->modalSubmitActionLabel('Confirm Approval & Proceed to Work Orders')
             ->action(function ($record, $livewire) {
+                abort_unless(
+                    auth()->user()?->can('update', $record) ?? false,
+                    403,
+                    'Unauthorized to approve maintenance quotations.'
+                );
+
                 $notes = $livewire->data['approval_notes'] ?? $record->approval_notes;
                 $approvedAt = $livewire->data['approved_at'] ?? $record->approved_at;
                 $channel = $livewire->data['approval_channel'] ?? $record->approval_channel;

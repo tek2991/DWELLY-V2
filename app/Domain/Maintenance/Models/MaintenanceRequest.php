@@ -15,12 +15,49 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
 class MaintenanceRequest extends DomainModel implements HasMedia
 {
-    use SoftDeletes, InteractsWithMedia, BelongsToBranch;
+    use SoftDeletes, InteractsWithMedia, BelongsToBranch, LogsActivity;
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('maintenance')
+            ->logOnly([
+                'property_id',
+                'title',
+                'priority',
+                'status',
+                'payer_type',
+                'is_direct_vendor',
+                'is_dwelly_involved',
+                'current_client_quote_id',
+                'quotation_status',
+                'quotation_amount',
+                'total_vendor_cost',
+                'total_client_cost',
+                'owner_amount',
+                'tenant_amount',
+                'dwelly_amount',
+                'vendor_party_id',
+                'assigned_inspector_id',
+                'owner_invoice_id',
+                'tenant_invoice_id',
+                'bill_id',
+                'triggered_audit_id',
+                'client_accepted_at',
+                'client_accepted_by_name',
+                'completed_at',
+                'resolved_at',
+            ])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
+    }
 
     protected $table = 'maintenance_requests';
 
@@ -98,7 +135,6 @@ class MaintenanceRequest extends DomainModel implements HasMedia
         'assigned_at' => 'datetime',
         'completed_at' => 'datetime',
         'client_accepted_at' => 'datetime',
-        'completed_at' => 'datetime',
         'resolved_at' => 'datetime',
     ];
 
@@ -139,19 +175,22 @@ class MaintenanceRequest extends DomainModel implements HasMedia
     public static function generateTicketNumber(): string
     {
         $year = date('Y');
+        $prefix = "MNT-{$year}-";
+
         $latest = static::withTrashed()
-            ->where('ticket_number', 'like', "MNT-{$year}-%")
+            ->where('ticket_number', 'like', "{$prefix}%")
             ->orderBy('ticket_number', 'desc')
+            ->lockForUpdate()
             ->first();
 
-        if ($latest) {
-            $lastNumber = (int) substr($latest->ticket_number, -5);
-            $newNumber = str_pad($lastNumber + 1, 5, '0', STR_PAD_LEFT);
-        } else {
-            $newNumber = '00001';
-        }
+        $nextNumber = $latest ? ((int) substr($latest->ticket_number, -5)) + 1 : 1;
 
-        return "MNT-{$year}-{$newNumber}";
+        do {
+            $candidate = $prefix . str_pad((string) $nextNumber, 5, '0', STR_PAD_LEFT);
+            $nextNumber++;
+        } while (static::withTrashed()->where('ticket_number', $candidate)->exists());
+
+        return $candidate;
     }
 
     public function property(): BelongsTo
@@ -264,6 +303,15 @@ class MaintenanceRequest extends DomainModel implements HasMedia
             MaintenanceStatus::RESOLVED->value,
             MaintenanceStatus::CLOSED->value,
         ]);
+    }
+
+    public function canTransitionTo(MaintenanceStatus $target): bool
+    {
+        $current = $this->status instanceof MaintenanceStatus
+            ? $this->status
+            : (MaintenanceStatus::tryFrom((string) $this->status) ?? MaintenanceStatus::SUBMITTED);
+
+        return $current->canTransitionTo($target);
     }
 
     /**

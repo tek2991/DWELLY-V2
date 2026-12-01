@@ -9,6 +9,9 @@ use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceVendorQuote;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * @deprecated Use App\Domain\Maintenance\Services\MaintenanceBillingService for live quotation & billing operations.
+ */
 class MaintenanceQuotationService
 {
     /**

@@ -86,6 +86,12 @@ class EditMaintenanceRequest extends EditRecord
                 ->modalIcon('heroicon-o-calculator')
                 ->modalSubmitActionLabel('Yes, Prepare Quotation')
                 ->action(function () {
+                    abort_unless(
+                        auth()->user()?->can('create', MaintenanceClientQuote::class) ?? false,
+                        403,
+                        'Unauthorized to create maintenance quotations.'
+                    );
+
                     $quote = MaintenanceClientQuote::create([
                         'maintenance_request_id' => $this->record->id,
                         'quote_number' => MaintenanceClientQuote::generateQuoteNumber(),
@@ -119,7 +125,7 @@ class EditMaintenanceRequest extends EditRecord
                         MaintenanceStatus::SUBMITTED,
                         MaintenanceStatus::VENDOR_ASSIGNED,
                         MaintenanceStatus::QUOTATION_APPROVED,
-                    ]) && (auth()->user()?->can('superviseRepair', $this->record) || auth()->user()?->can('update', $this->record) ?? false);
+                    ]) && (auth()->user()?->can('superviseRepair', $this->record) ?? false);
                 })
                 ->disabled(function () {
                     if (blank($this->record->payer_type)) {
@@ -180,9 +186,16 @@ class EditMaintenanceRequest extends EditRecord
                 ->modalIcon('heroicon-o-play')
                 ->modalSubmitActionLabel('Yes, Proceed with Repair')
                 ->action(function () {
+                    abort_unless(
+                        auth()->user()?->can('superviseRepair', $this->record) ?? false,
+                        403,
+                        'Unauthorized to authorize or start repair work.'
+                    );
+
                     if (! $this->record->is_direct_vendor) {
                         $quote = $this->record->currentClientQuote ?? $this->record->clientQuotes()->where('status', '!=', 'archived')->latest()->first();
-                        if (! $quote || $quote->status !== 'approved' || empty($quote->awarded_vendor_quote_ids)) {
+                        $isDwellyAbsorbed = (bool) $this->record->payer_type?->isDwellyAbsorbed();
+                        if (! $quote || (! $isDwellyAbsorbed && $quote->status !== 'approved') || empty($quote->awarded_vendor_quote_ids)) {
                             Notification::make()
                                 ->title('Work Order Required')
                                 ->body('Work order must be awarded to at least one vendor quote in the quotation record before proceeding with repairs.')
@@ -192,6 +205,16 @@ class EditMaintenanceRequest extends EditRecord
 
                             return;
                         }
+                    }
+
+                    if (! $this->record->canTransitionTo(MaintenanceStatus::IN_PROGRESS)) {
+                        Notification::make()
+                            ->title('Invalid Status Transition')
+                            ->body("Cannot transition ticket #{$this->record->ticket_number} from {$this->record->status?->getLabel()} to Repair In Progress.")
+                            ->danger()
+                            ->send();
+
+                        return;
                     }
 
                     $this->record->update([
@@ -228,12 +251,18 @@ class EditMaintenanceRequest extends EditRecord
                     ? 'Work must be marked completed with client acceptance before closing this ticket.'
                     : 'Close this completed maintenance ticket.')
                 ->visible(fn () => ! in_array($this->record->status, [MaintenanceStatus::CLOSED, MaintenanceStatus::CANCELLED])
-                    && (auth()->user()?->can('signOff', $this->record) || auth()->user()?->can('update', $this->record) ?? false))
+                    && (auth()->user()?->can('signOff', $this->record) ?? false))
                 ->requiresConfirmation()
                 ->modalHeading('Close Maintenance Ticket')
                 ->modalDescription('Confirm that on-site repairs are verified, client acceptance is recorded, and the ticket is ready to be closed.')
                 ->action(function () {
                     $record = $this->getRecord();
+                    abort_unless(
+                        auth()->user()?->can('signOff', $record) ?? false,
+                        403,
+                        'Unauthorized to sign off or close maintenance tickets.'
+                    );
+
                     $audit = $record->triggeredAudit;
 
                     // If an optional audit was initiated, ensure it is approved before closing
@@ -294,6 +323,10 @@ class EditMaintenanceRequest extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
+        if (! (auth()->user()?->can('attributeFault', $record) ?? false)) {
+            unset($data['payer_type'], $data['is_direct_vendor']);
+        }
+
         $record->update($data);
 
         return $record;

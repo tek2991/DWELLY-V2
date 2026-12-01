@@ -43,6 +43,16 @@ class MaintenanceBillingService
         }
 
         return DB::transaction(function () use ($request, $billType, $lineItems, $options) {
+            $request = MaintenanceRequest::lockForUpdate()->findOrFail($request->id);
+
+            if ($billType === 'tenant_invoice' && filled($request->tenant_invoice_id) && Invoice::whereKey($request->tenant_invoice_id)->exists()) {
+                throw new \InvalidArgumentException("A tenant invoice already exists for maintenance ticket #{$request->ticket_number}.");
+            }
+
+            if ($billType === 'owner_invoice' && filled($request->owner_invoice_id) && Invoice::whereKey($request->owner_invoice_id)->exists()) {
+                throw new \InvalidArgumentException("An owner invoice already exists for maintenance ticket #{$request->ticket_number}.");
+            }
+
             $party = match ($billType) {
                 'tenant_invoice' => $request->tenant,
                 'owner_invoice' => $request->owner,
@@ -228,6 +238,47 @@ class MaintenanceBillingService
     }
 
     /**
+     * Create split invoices (Owner and Tenant) atomically for a Split-payer Maintenance Request.
+     *
+     * @return array<int, Invoice>
+     */
+    public function createSplitMaintenanceInvoices(
+        MaintenanceRequest $request,
+        array $options = []
+    ): array {
+        return DB::transaction(function () use ($request, $options) {
+            $lockedRequest = MaintenanceRequest::lockForUpdate()->findOrFail($request->id);
+            $quote = $lockedRequest->currentClientQuote ?? $lockedRequest->clientQuotes()->latest()->first();
+
+            $ownerShare = (float) ($quote?->owner_amount > 0 ? $quote->owner_amount : $lockedRequest->owner_amount);
+            $tenantShare = (float) ($quote?->tenant_amount > 0 ? $quote->tenant_amount : $lockedRequest->tenant_amount);
+
+            if ($ownerShare <= 0 && $tenantShare <= 0) {
+                $total = (float) ($quote?->total_amount ?: $lockedRequest->total_cost);
+                $ownerShare = round($total / 2, 2);
+                $tenantShare = round($total - $ownerShare, 2);
+                if ($quote) {
+                    $quote->update(['owner_amount' => $ownerShare, 'tenant_amount' => $tenantShare]);
+                }
+                $lockedRequest->update(['owner_amount' => $ownerShare, 'tenant_amount' => $tenantShare]);
+            }
+
+            $invoices = [];
+
+            if ($ownerShare > 0 && empty($lockedRequest->owner_invoice_id)) {
+                $invoices[] = $this->createMaintenanceInvoice($lockedRequest, 'owner_invoice', [], $options);
+                $lockedRequest->refresh();
+            }
+
+            if ($tenantShare > 0 && empty($lockedRequest->tenant_invoice_id)) {
+                $invoices[] = $this->createMaintenanceInvoice($lockedRequest, 'tenant_invoice', [], $options);
+            }
+
+            return $invoices;
+        });
+    }
+
+    /**
      * Create a Vendor Bill for a specific Maintenance Vendor Quote.
      */
     public function createVendorBillForQuote(
@@ -235,6 +286,12 @@ class MaintenanceBillingService
         array $options = []
     ): Bill {
         return DB::transaction(function () use ($vendorQuote, $options) {
+            $vendorQuote = MaintenanceVendorQuote::lockForUpdate()->findOrFail($vendorQuote->id);
+
+            if (filled($vendorQuote->bill_id) && Bill::whereKey($vendorQuote->bill_id)->exists()) {
+                throw new \InvalidArgumentException("A vendor bill already exists for vendor quote #{$vendorQuote->id}.");
+            }
+
             $vendorParty = $vendorQuote->vendor;
             if (!$vendorParty) {
                 throw new \InvalidArgumentException("No vendor party associated with quote #{$vendorQuote->id}");
@@ -409,9 +466,19 @@ class MaintenanceBillingService
     public function recordClientApproval(MaintenanceClientQuote $quote, array $data): void
     {
         DB::transaction(function () use ($quote, $data) {
+            $quote = MaintenanceClientQuote::lockForUpdate()->findOrFail($quote->id);
+
+            if ($quote->status === 'archived') {
+                throw new \RuntimeException('Cannot approve an archived quotation.');
+            }
+
+            if ($quote->status === 'approved') {
+                return;
+            }
+
             $quote->update([
                 'status' => 'approved',
-                'approved_at' => now(),
+                'approved_at' => $data['approved_at'] ?? now(),
                 'approved_by_type' => $data['approved_by_type'] ?? 'owner',
                 'approval_channel' => $data['approval_channel'] ?? 'written',
                 'approval_notes' => $data['approval_notes'] ?? null,
@@ -436,6 +503,16 @@ class MaintenanceBillingService
     public function awardVendorQuotesAndIssueWorkOrders(MaintenanceClientQuote $quote, array $selectedIds): void
     {
         DB::transaction(function () use ($quote, $selectedIds) {
+            $quote = MaintenanceClientQuote::lockForUpdate()->findOrFail($quote->id);
+
+            if ($quote->status === 'archived') {
+                throw new \RuntimeException('Cannot issue work orders for an archived quotation.');
+            }
+
+            if (! empty($quote->awarded_vendor_quote_ids)) {
+                throw new \RuntimeException('Work orders have already been issued for this quotation.');
+            }
+
             $isDwelly = (bool) $quote->maintenanceRequest?->payer_type?->isDwellyAbsorbed();
             $updateData = [
                 'awarded_vendor_quote_ids' => $selectedIds,
