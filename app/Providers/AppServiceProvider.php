@@ -13,6 +13,8 @@ use App\Domain\Opportunity\Models\Opportunity;
 use App\Domain\Party\Models\Party;
 use App\Domain\Party\Observers\PartyObserver;
 use App\Domain\Property\Models\Property;
+use App\Domain\Property\Models\PropertyPhoto;
+use App\Domain\Property\Observers\PropertyPhotoObserver;
 use App\Listeners\ApplyUserDefaultBranchOnLogin;
 use App\Models\Company;
 use Illuminate\Auth\Events\Login;
@@ -75,6 +77,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Party::observe(PartyObserver::class);
+        PropertyPhoto::observe(PropertyPhotoObserver::class);
 
         // Register Domain Model Policies
         Gate::policy(Opportunity::class, OpportunityPolicy::class);

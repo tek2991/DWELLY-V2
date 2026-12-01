@@ -627,4 +627,103 @@ class SeedPropertiesFromCsvTest extends TestCase
         $this->assertEquals('Semi-Furnished', $prop3->furnishingType?->name);
         $this->assertEquals(850, $prop3->floor_space_sqft);
     }
+
+    public function test_specs_csv_overrides_furnishing_sqft_property_type_and_bhk_type_during_property_import(): void
+    {
+        $propCsv = implode(',', [
+            'property_code', 'building_name', 'address_line_1', 'address_line_2', 'locality', 'city', 'state', 'pincode',
+            'bhk_type', 'property_type', 'furnishing_type', 'floor', 'total_floors', 'floor_space_sqft', 'property_status',
+            'is_listed', 'available_from', 'owner_name', 'owner_phone', 'owner_email', 'is_signatory_different',
+            'is_rent_sharing', 'rent_amount', 'security_deposit', 'society_fee'
+        ]) . "\n";
+
+        $propCsv .= 'TEST-SPEC-ATTR-01,Spec Override Apt,"Flat 1, Zoo Road",,Zoo Road,Guwahati,Assam,781024,BHK,Apartment,Un-Furnished,1,4,,Vacant,true,2026-01-01,Owner A,9876540501,owner.spec1@test.com,false,true,18000,36000,1500' . "\n";
+        $propCsv .= 'TEST-SPEC-ATTR-02,Owner House Unit,"House 2, Zoo Road",,Zoo Road,Guwahati,Assam,781024,2 BHK,House,Un-Furnished,1,2,,Vacant,true,2026-01-01,Owner B,9876540502,owner.spec2@test.com,false,true,12000,24000,0' . "\n";
+        $propCsv .= 'TEST-SPEC-ATTR-03,Large Villa Unit,"House 3, Zoo Road",,Zoo Road,Guwahati,Assam,781024,2 BHK,House,Un-Furnished,1,2,,Vacant,true,2026-01-01,Owner C,9876540503,owner.spec3@test.com,false,true,45000,90000,0' . "\n";
+        $propCsv .= 'TEST-SPEC-ATTR-04,Compact 1BHK Unit,"Flat 4, Zoo Road",,Zoo Road,Guwahati,Assam,781024,2 BHK,Apartment,Un-Furnished,1,3,,Vacant,true,2026-01-01,Owner D,9876540504,owner.spec4@test.com,false,true,11000,22000,500' . "\n";
+
+        File::put($this->tempCsvPath, $propCsv);
+
+        // Deliberately include leading space in " floor_space_sqft" and comma-formatted numbers like property_specifications_data.csv
+        $specsCsv = implode(',', [
+            'property_code', 'room_living_room', 'room_kitchen', 'room_master_bedroom',
+            'amenity_lift', 'inv_fan', 'inv_keys',
+            'furnishing_type', ' floor_space_sqft', 'property_type', 'bhk_type',
+        ]) . "\n";
+
+        $specsCsv .= 'TEST-SPEC-ATTR-01,1,1,1,yes,5,yes,Semi furnished,"1,400",Apartment,3BHK2W' . "\n";
+        $specsCsv .= 'TEST-SPEC-ATTR-02,1,1,1,no,3,yes,Fully furnished,"1,050",Owner House,1RK1W' . "\n";
+        $specsCsv .= 'TEST-SPEC-ATTR-03,1,1,1,no,8,yes,Unfurnished,"2,800",Owner House,5BHK4W' . "\n";
+        $specsCsv .= 'TEST-SPEC-ATTR-04,1,1,1,yes,2,yes,Semi furnished,800,Apartment,1BHK1' . "\n";
+
+        File::put($this->tempSpecsCsvPath, $specsCsv);
+
+        $this->artisan('dwelly:seed-properties-csv', [
+            '--file' => $this->tempCsvPath,
+            '--specs-file' => $this->tempSpecsCsvPath,
+        ])->expectsOutputToContain('Successfully imported 4 of 4 properties.')
+          ->assertExitCode(0);
+
+        $p1 = Property::with(['bhkType', 'propertyType', 'furnishingType', 'rooms'])->where('code', 'TEST-SPEC-ATTR-01')->firstOrFail();
+        $this->assertEquals('3 BHK', $p1->bhkType?->name);
+        $this->assertEquals('Apartment', $p1->propertyType?->name);
+        $this->assertEquals('Semi-Furnished', $p1->furnishingType?->name);
+        $this->assertEquals(1400, $p1->floor_space_sqft);
+        $this->assertEquals(420, $p1->rooms->firstWhere('custom_name', 'Living Room')?->area);
+
+        $p2 = Property::with(['bhkType', 'propertyType', 'furnishingType'])->where('code', 'TEST-SPEC-ATTR-02')->firstOrFail();
+        $this->assertEquals('1 RK', $p2->bhkType?->name);
+        $this->assertEquals('Independent House', $p2->propertyType?->name);
+        $this->assertEquals('Fully Furnished', $p2->furnishingType?->name);
+        $this->assertEquals(1050, $p2->floor_space_sqft);
+
+        $p3 = Property::with(['bhkType', 'propertyType', 'furnishingType'])->where('code', 'TEST-SPEC-ATTR-03')->firstOrFail();
+        $this->assertEquals('5+ BHK', $p3->bhkType?->name);
+        $this->assertEquals('Independent House', $p3->propertyType?->name);
+        $this->assertEquals('Unfurnished', $p3->furnishingType?->name);
+        $this->assertEquals(2800, $p3->floor_space_sqft);
+
+        $p4 = Property::with(['bhkType', 'propertyType', 'furnishingType'])->where('code', 'TEST-SPEC-ATTR-04')->firstOrFail();
+        $this->assertEquals('1 BHK', $p4->bhkType?->name);
+        $this->assertEquals('Apartment', $p4->propertyType?->name);
+        $this->assertEquals('Semi-Furnished', $p4->furnishingType?->name);
+        $this->assertEquals(800, $p4->floor_space_sqft);
+    }
+
+    public function test_standalone_seed_property_specs_updates_furnishing_sqft_property_type_and_bhk_type(): void
+    {
+        $propCsv = implode(',', [
+            'property_code', 'building_name', 'address_line_1', 'address_line_2', 'locality', 'city', 'state', 'pincode',
+            'bhk_type', 'property_type', 'furnishing_type', 'floor', 'total_floors', 'floor_space_sqft', 'property_status',
+            'is_listed', 'available_from', 'owner_name', 'owner_phone', 'owner_email', 'is_signatory_different',
+            'is_rent_sharing', 'rent_amount', 'security_deposit', 'society_fee'
+        ]) . "\n";
+
+        $propCsv .= 'TEST-SPEC-UPD-01,Standalone Update House,"House 10, Zoo Road",,Zoo Road,Guwahati,Assam,781024,2 BHK,Apartment,Unfurnished,1,2,900,Vacant,true,2026-01-01,Update Owner,9876540601,owner.upd@test.com,false,true,22000,44000,0' . "\n";
+        File::put($this->tempCsvPath, $propCsv);
+
+        $this->artisan('dwelly:seed-properties-csv', [
+            '--file' => $this->tempCsvPath,
+        ])->assertExitCode(0);
+
+        $specsCsv = implode(',', [
+            'property_code', 'room_living_room', 'room_kitchen', 'room_master_bedroom',
+            'amenity_parking', 'inv_fan', 'inv_keys',
+            'furnishing_type', ' floor_space_sqft', 'property_type', 'bhk_type',
+        ]) . "\n";
+        $specsCsv .= 'TEST-SPEC-UPD-01,1,1,1,yes,4,yes,Semi furnished,"1,500",Owner House,3BHK3W' . "\n";
+        File::put($this->tempSpecsCsvPath, $specsCsv);
+
+        $this->artisan('dwelly:seed-property-specs', [
+            '--file' => $this->tempSpecsCsvPath,
+        ])->expectsOutputToContain('Successfully updated specifications for 1 properties.')
+          ->assertExitCode(0);
+
+        $prop = Property::with(['bhkType', 'propertyType', 'furnishingType', 'rooms'])->where('code', 'TEST-SPEC-UPD-01')->firstOrFail();
+        $this->assertEquals('3 BHK', $prop->bhkType?->name);
+        $this->assertEquals('Independent House', $prop->propertyType?->name);
+        $this->assertEquals('Semi-Furnished', $prop->furnishingType?->name);
+        $this->assertEquals(1500, $prop->floor_space_sqft);
+        $this->assertEquals(450, $prop->rooms->firstWhere('custom_name', 'Living Room')?->area);
+    }
 }

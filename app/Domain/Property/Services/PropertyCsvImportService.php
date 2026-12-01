@@ -205,7 +205,7 @@ class PropertyCsvImportService
                     'code' => $property->code,
                     'building_name' => $property->building_name,
                     'status' => $property->status,
-                    'has_custom_specs' => isset($specsMap[$property->code]),
+                    'has_custom_specs' => isset($specsMap[strtoupper($property->code)]),
                 ];
             } catch (\Throwable $e) {
                 Log::error("CSV Property Import failed on row {$rowNumber}: " . $e->getMessage(), [
@@ -433,14 +433,21 @@ class PropertyCsvImportService
             ['pincode' => $row['pincode'] ?? '781001']
         );
 
-        // 2. Resolve Reference Types
-        $bhkName = trim($row['bhk_type']);
-        $bhkTypeId = $this->bhkTypes[$bhkName] ?? ($this->bhkTypes['2 BHK'] ?? array_values($this->bhkTypes)[0] ?? null);
+        // 2. Determine Property Code and lookup Specifications override if available
+        $rawCode = trim($row['property_code'] ?? '');
+        $propCode = (!empty($rawCode) && !in_array($rawCode, ['GAU-', 'BLR-', 'GAU', 'BLR'])) ? $rawCode : NumberingService::generate('property');
+        $specRow = $specsMap[strtoupper($propCode)] ?? null;
 
-        $propTypeName = trim($row['property_type']);
-        $propTypeId = $this->propertyTypes[$propTypeName] ?? ($this->propertyTypes['Apartment'] ?? array_values($this->propertyTypes)[0] ?? null);
+        // 3. Resolve Reference Types (preferring property_specifications CSV when present)
+        $resolvedBhk = $this->resolveBhkType($this->firstNonEmpty($specRow['bhk_type'] ?? null, $row['bhk_type'] ?? null, '2 BHK'));
+        $bhkName = $resolvedBhk['name'];
+        $bhkTypeId = $resolvedBhk['id'];
 
-        $resolvedFurnishing = $this->resolveFurnishingType((string) ($row['furnishing_type'] ?? ''));
+        $resolvedPropType = $this->resolvePropertyType($this->firstNonEmpty($specRow['property_type'] ?? null, $row['property_type'] ?? null, 'Apartment'));
+        $propTypeName = $resolvedPropType['name'];
+        $propTypeId = $resolvedPropType['id'];
+
+        $resolvedFurnishing = $this->resolveFurnishingType($this->firstNonEmpty($specRow['furnishing_type'] ?? null, $row['furnishing_type'] ?? null, 'Unfurnished'));
         $furnishName = $resolvedFurnishing['name'];
         $furnishTypeId = $resolvedFurnishing['id'];
 
@@ -448,12 +455,12 @@ class PropertyCsvImportService
             ? $this->flooringTypes[$row['flooring_type']]
             : ($this->flooringTypes['Vitrified'] ?? array_values($this->flooringTypes)[0] ?? null);
 
-        // 3. Resolve Owner Party
+        $floorSpaceSqft = $this->parseFloorSpaceSqft($this->firstNonEmpty($specRow['floor_space_sqft'] ?? null, $row['floor_space_sqft'] ?? null));
+
+        // 4. Resolve Owner Party
         $ownerParty = $this->resolveOwnerParty($row, $stateId, $stateName);
 
-        // 4. Create or Update Property
-        $rawCode = trim($row['property_code'] ?? '');
-        $propCode = (!empty($rawCode) && !in_array($rawCode, ['GAU-', 'BLR-', 'GAU', 'BLR'])) ? $rawCode : NumberingService::generate('property');
+        // 5. Create or Update Property
         $propStatus = ucfirst(strtolower($row['property_status'] ?? 'Vacant'));
         if (!in_array($propStatus, ['Occupied', 'Vacant', 'Under Maintenance', 'Under Notice', 'Draft'])) {
             $propStatus = 'Vacant';
@@ -477,7 +484,7 @@ class PropertyCsvImportService
             'flooring_type_id' => $flooringTypeId,
             'floor' => !empty($row['floor']) ? (int) $row['floor'] : 1,
             'total_floors' => !empty($row['total_floors']) ? (int) $row['total_floors'] : 4,
-            'floor_space_sqft' => (!empty($row['floor_space_sqft']) && (int) $row['floor_space_sqft'] > 0) ? (int) $row['floor_space_sqft'] : null,
+            'floor_space_sqft' => $floorSpaceSqft,
             'status' => $propStatus,
             'is_listed' => in_array($propStatus, ['Draft', 'Archived']) ? false : filter_var($row['is_listed'] ?? true, FILTER_VALIDATE_BOOLEAN),
             'is_promoted' => false,
@@ -486,9 +493,9 @@ class PropertyCsvImportService
         ]);
         $property->save();
 
-        // 5. Seed Rooms, Inventory, Utilities, Amenities
-        if (isset($specsMap[$propCode])) {
-            $this->applyPropertySpecifications($property, $specsMap[$propCode]);
+        // 6. Seed Rooms, Inventory, Utilities, Amenities
+        if ($specRow !== null) {
+            $this->applyPropertySpecifications($property, $specRow);
         } else {
             $this->seedRoomsForProperty($property, $bhkName, (int) $property->floor_space_sqft);
             $this->seedInventoryForProperty($property, $furnishName);
@@ -1296,8 +1303,15 @@ class PropertyCsvImportService
                 $destinationPath = "property-photos/{$filename}";
                 $destinationFull = "{$destDir}/{$filename}";
 
-                if (!file_exists($destinationFull)) {
-                    @copy($resolved, $destinationFull);
+                if (!file_exists($destinationFull) && @copy($resolved, $destinationFull)) {
+                    $optimized = app(PropertyPhotoOptimizer::class)->optimizeFile(
+                        $destinationFull,
+                        deleteSourceOnConvert: true,
+                    );
+
+                    if ($optimized['status'] === 'optimized') {
+                        $destinationPath = 'property-photos/' . basename($optimized['new_path']);
+                    }
                 }
 
                 PropertyPhoto::create([
@@ -1438,6 +1452,120 @@ class PropertyCsvImportService
         $this->adminUser = User::where('email', 'admin@dwelly.in')->first() ?? User::first();
         $this->executiveUser = User::where('email', 'rahul.operations@dwelly.in')->first() ?? $this->adminUser;
         $this->reviewerUser = User::where('email', 'ananya.reviewer@dwelly.in')->first() ?? $this->adminUser;
+    }
+
+    /**
+     * Return the first non-empty trimmed string value.
+     */
+    protected function firstNonEmpty(?string ...$values): string
+    {
+        foreach ($values as $value) {
+            $trimmed = trim((string) $value);
+            if ($trimmed !== '') {
+                return $trimmed;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Parse comma/space-formatted floor space values (e.g. "1,400") into a positive integer.
+     */
+    protected function parseFloorSpaceSqft(mixed $raw): ?int
+    {
+        $cleaned = trim(str_replace([',', ' '], '', (string) $raw));
+        if ($cleaned === '' || !is_numeric($cleaned)) {
+            return null;
+        }
+
+        $value = (int) round((float) $cleaned);
+
+        return $value > 0 ? $value : null;
+    }
+
+    /**
+     * Resolve CSV bhk_type variants (e.g. "3BHK2W", "1RK1W", "5BHK4W", "5 BHK") to canonical bhk_types.
+     */
+    protected function resolveBhkType(string $rawBhk): array
+    {
+        $trimmed = trim($rawBhk);
+        if ($trimmed !== '' && isset($this->bhkTypes[$trimmed])) {
+            return ['id' => $this->bhkTypes[$trimmed], 'name' => $trimmed];
+        }
+
+        $canonical = null;
+        if (preg_match('/^1\s*RK(?:\b|\d|W|$)/i', $trimmed)) {
+            $canonical = '1 RK';
+        } elseif (preg_match('/^(\d+)\s*\+?\s*BHK/i', $trimmed, $matches)) {
+            $count = (int) $matches[1];
+            if ($count >= 5) {
+                $canonical = '5+ BHK';
+            } elseif ($count >= 1) {
+                $canonical = "{$count} BHK";
+            }
+        }
+
+        if ($canonical !== null && isset($this->bhkTypes[$canonical])) {
+            return ['id' => $this->bhkTypes[$canonical], 'name' => $canonical];
+        }
+
+        if (isset($this->bhkTypes['2 BHK'])) {
+            return ['id' => $this->bhkTypes['2 BHK'], 'name' => '2 BHK'];
+        }
+
+        $firstName = array_key_first($this->bhkTypes);
+
+        return [
+            'id' => $firstName !== null ? $this->bhkTypes[$firstName] : null,
+            'name' => $firstName ?? '2 BHK',
+        ];
+    }
+
+    /**
+     * Resolve CSV property_type variants (including "Owner House" / "House") to canonical property_types.
+     */
+    protected function resolvePropertyType(string $rawPropertyType): array
+    {
+        $trimmed = trim($rawPropertyType);
+        if ($trimmed !== '' && isset($this->propertyTypes[$trimmed])) {
+            return ['id' => $this->propertyTypes[$trimmed], 'name' => $trimmed];
+        }
+
+        $normalizedInput = strtolower(preg_replace('/[\s_-]+/', '', $trimmed));
+        $aliases = [
+            'ownerhouse' => 'Independent House',
+            'house' => 'Independent House',
+            'independenthouse' => 'Independent House',
+            'apartment' => 'Apartment',
+            'flat' => 'Apartment',
+            'villa' => 'Villa',
+            'builderfloor' => 'Builder Floor',
+            'studio' => 'Studio',
+            'studioapartment' => 'Studio',
+        ];
+
+        $mapped = $aliases[$normalizedInput] ?? null;
+        if ($mapped !== null && isset($this->propertyTypes[$mapped])) {
+            return ['id' => $this->propertyTypes[$mapped], 'name' => $mapped];
+        }
+
+        foreach ($this->propertyTypes as $name => $id) {
+            if (strtolower(preg_replace('/[\s_-]+/', '', $name)) === $normalizedInput) {
+                return ['id' => $id, 'name' => $name];
+            }
+        }
+
+        if (isset($this->propertyTypes['Apartment'])) {
+            return ['id' => $this->propertyTypes['Apartment'], 'name' => 'Apartment'];
+        }
+
+        $firstName = array_key_first($this->propertyTypes);
+
+        return [
+            'id' => $firstName !== null ? $this->propertyTypes[$firstName] : null,
+            'name' => $firstName ?? 'Apartment',
+        ];
     }
 
     /**
@@ -1804,7 +1932,7 @@ SVG;
         $rows = $this->parseCsv($realPath);
         $map = [];
         foreach ($rows as $row) {
-            $code = trim($row['property_code'] ?? '');
+            $code = strtoupper(trim($row['property_code'] ?? ''));
             if (!empty($code)) {
                 $map[$code] = $row;
             }
@@ -1894,10 +2022,16 @@ SVG;
     }
 
     /**
-     * Apply granular room, amenity, and inventory specifications to a Property.
+     * Apply specification attributes and granular room, amenity, and inventory specifications to a Property.
      */
     public function applyPropertySpecifications(Property $property, array $row): void
     {
+        if (empty($this->bhkTypes) || empty($this->propertyTypes) || empty($this->furnishingTypes)) {
+            $this->loadSystemReferences();
+        }
+
+        $this->applySpecificationAttributes($property, $row);
+
         // 1. Rooms
         $roomDefsMap = [
             'room_living_room' => 'Living Room',
@@ -2037,6 +2171,49 @@ SVG;
                 ['property_id' => $property->id, 'inventory_type_id' => $this->inventoryTypes['keys'], 'property_room_id' => null],
                 ['count' => 3]
             );
+        }
+    }
+
+    /**
+     * Update core property specification columns (bhk_type, property_type, furnishing_type, floor_space_sqft)
+     * from a specifications CSV row when non-empty values are provided.
+     */
+    protected function applySpecificationAttributes(Property $property, array $row): void
+    {
+        $rawBhk = trim((string) ($row['bhk_type'] ?? ''));
+        if ($rawBhk !== '') {
+            $resolvedBhk = $this->resolveBhkType($rawBhk);
+            if ($resolvedBhk['id'] !== null) {
+                $property->bhk_type_id = $resolvedBhk['id'];
+            }
+        }
+
+        $rawPropertyType = trim((string) ($row['property_type'] ?? ''));
+        if ($rawPropertyType !== '') {
+            $resolvedPropType = $this->resolvePropertyType($rawPropertyType);
+            if ($resolvedPropType['id'] !== null) {
+                $property->property_type_id = $resolvedPropType['id'];
+            }
+        }
+
+        $rawFurnishing = trim((string) ($row['furnishing_type'] ?? ''));
+        if ($rawFurnishing !== '') {
+            $resolvedFurnishing = $this->resolveFurnishingType($rawFurnishing);
+            if ($resolvedFurnishing['id'] !== null) {
+                $property->furnishing_type_id = $resolvedFurnishing['id'];
+            }
+        }
+
+        $rawSqft = trim((string) ($row['floor_space_sqft'] ?? ''));
+        if ($rawSqft !== '') {
+            $parsedSqft = $this->parseFloorSpaceSqft($rawSqft);
+            if ($parsedSqft !== null) {
+                $property->floor_space_sqft = $parsedSqft;
+            }
+        }
+
+        if ($property->isDirty()) {
+            $property->save();
         }
     }
 
