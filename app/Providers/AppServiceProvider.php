@@ -13,7 +13,10 @@ use App\Domain\Opportunity\Models\Opportunity;
 use App\Domain\Party\Models\Party;
 use App\Domain\Party\Observers\PartyObserver;
 use App\Domain\Property\Models\Property;
+use App\Listeners\ApplyUserDefaultBranchOnLogin;
 use App\Models\Company;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Event;
 use App\Policies\AccountingAccountPolicy;
 use App\Policies\AccountingBankAccountPolicy;
 use App\Policies\AccountingTransactionPolicy;
@@ -92,5 +95,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(\App\Models\Role::class, \App\Policies\RolePolicy::class);
         Gate::policy(\Spatie\Permission\Models\Role::class, \App\Policies\RolePolicy::class);
         Gate::policy(\App\Models\Branch::class, \App\Policies\BranchPolicy::class);
+
+        Event::listen(Login::class, ApplyUserDefaultBranchOnLogin::class);
     }
 }

@@ -28,5 +28,7 @@ class CreateUser extends CreateRecord
                 $this->record->branches()->sync($creator->branches()->pluck('id'));
             }
         }
+
+        UserResource::syncDefaultBranchConsistency($this->record);
     }
 }

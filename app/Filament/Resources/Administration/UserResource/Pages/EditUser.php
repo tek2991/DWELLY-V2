@@ -17,6 +17,11 @@ class EditUser extends EditRecord
         ];
     }
 
+    protected function afterSave(): void
+    {
+        UserResource::syncDefaultBranchConsistency($this->record);
+    }
+
     protected function getRedirectUrl(): string
     {
         return $this->getResource()::getUrl('index');
