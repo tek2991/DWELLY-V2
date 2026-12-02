@@ -270,5 +270,36 @@ class BranchIsolationTest extends TestCase
 
         $this->assertEquals($this->branchGhy->id, $newProp->branch_id);
     }
+
+    public function test_branchless_non_owner_staff_across_all_roles_cannot_query_records(): void
+    {
+        $this->createProperty(['branch_id' => $this->branchGhy->id, 'code' => 'GHY-ISO-01', 'building_name' => 'Guwahati Home']);
+        $opp = Opportunity::create(['branch_id' => $this->branchGhy->id, 'number' => 'OPP-ISO-01', 'title' => 'Guwahati Lead', 'status' => 'new']);
+        Mou::create(['branch_id' => $this->branchGhy->id, 'opportunity_id' => $opp->id, 'number' => 'MOU-ISO-01', 'type' => 'onboarding', 'status' => 'draft']);
+
+        foreach (['Supply Manager', 'City Manager', 'Demand Manager', 'Operations Manager', 'Operations Executive', 'Accountant'] as $roleName) {
+            Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
+            $branchlessUser = User::factory()->create();
+            $branchlessUser->assignRole($roleName);
+
+            $this->actingAs($branchlessUser);
+            app(BranchContext::class)->clear();
+
+            $this->assertEquals(0, Property::count(), "Branchless {$roleName} should see 0 properties");
+            $this->assertEquals(0, Opportunity::count(), "Branchless {$roleName} should see 0 opportunities");
+            $this->assertEquals(0, Mou::count(), "Branchless {$roleName} should see 0 MOUs");
+        }
+
+        // Custom role user with no branches must also fail closed
+        Role::firstOrCreate(['name' => 'Branch Auditor', 'guard_name' => 'web']);
+        $customRoleUser = User::factory()->create();
+        $customRoleUser->assignRole('Branch Auditor');
+        $this->actingAs($customRoleUser);
+        app(BranchContext::class)->clear();
+
+        $this->assertEquals(0, Property::count());
+        $this->assertEquals(0, Opportunity::count());
+        $this->assertEquals(0, Mou::count());
+    }
 }
 

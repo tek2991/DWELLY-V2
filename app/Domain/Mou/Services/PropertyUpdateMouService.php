@@ -13,6 +13,7 @@ use App\Domain\Property\Models\Property;
 use App\Domain\Property\Models\PropertyFinancialTerm;
 use Exception;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class PropertyUpdateMouService
 {
@@ -38,6 +39,10 @@ class PropertyUpdateMouService
      */
     public function initiateUpdate(Property $property, MouType $type, array $proposedData): Mou
     {
+        if (auth()->check()) {
+            Gate::authorize('manageFinancials', $property);
+        }
+
         return DB::transaction(function () use ($property, $type, $proposedData) {
             $latestVerifiedMou = $property->mous()
                 ->whereIn('status', [MouStatus::VERIFIED, MouStatus::CONVERTED])
@@ -109,6 +114,10 @@ class PropertyUpdateMouService
      */
     public function updateProposedDetails(Mou $mou, array $proposedData): Mou
     {
+        if (auth()->check() && (! $mou->property || ! Gate::allows('manageFinancials', $mou->property))) {
+            Gate::authorize('update', $mou);
+        }
+
         return DB::transaction(function () use ($mou, $proposedData) {
             if (in_array($mou->status, [MouStatus::VERIFIED, MouStatus::CONVERTED])) {
                 throw new Exception("Cannot update an MOU that is already verified or converted.");

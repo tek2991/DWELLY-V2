@@ -5,6 +5,7 @@ namespace App\Domain\Property\Services;
 use App\Domain\Mou\Models\Mou;
 use App\Domain\Property\Models\Property;
 use Exception;
+use Illuminate\Support\Facades\Gate;
 
 class PropertyOnboardingService
 {
@@ -14,6 +15,10 @@ class PropertyOnboardingService
      */
     public function createPropertyFromMou(Mou $mou): Property
     {
+        if (auth()->check()) {
+            Gate::authorize('convert', $mou);
+        }
+
         if ($mou->status->value !== 'verified') {
             throw new Exception("Cannot convert to property. MOU is not verified.");
         }

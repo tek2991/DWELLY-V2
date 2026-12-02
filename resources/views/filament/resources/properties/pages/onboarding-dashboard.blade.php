@@ -5,6 +5,7 @@
     }
     $validationData = app(\App\Domain\Property\Services\PropertyOnboardingValidator::class)->validate($record);
     $progress = $validationData['progress'] ?? 0;
+    $isReady = (bool) ($validationData['is_ready'] ?? false);
     $steps = $validationData['steps'] ?? [];
     $status = $record->onboardingProject?->status ?? 'Draft';
 
@@ -52,9 +53,13 @@
                             Property Activated & Live
                         </x-filament::button>
                     @elseif($status === 'Pending Review')
-                        @if($this->canUserReview())
-                            {{ $this->activatePropertyAction }}
-                            {{ $this->requestChangesAction }}
+                        @if($this->canUserActivate() || $this->canUserReview())
+                            @if($this->canUserActivate())
+                                {{ $this->activatePropertyAction }}
+                            @endif
+                            @if($this->canUserReview())
+                                {{ $this->requestChangesAction }}
+                            @endif
                         @else
                             <x-filament::button color="warning" icon="heroicon-o-clock" disabled size="sm">
                                 Awaiting Review
@@ -76,7 +81,11 @@
                         @if($record->onboardingProject?->submitted_at)
                             <span style="font-size: 0.75rem; color: #b45309; margin-left: 4px;">({{ $record->onboardingProject->submitted_at->diffForHumans() }})</span>
                         @endif
-                        <div style="font-size: 0.75rem; color: #b45309; margin-top: 2px;">All 100% setup requirements have been submitted. An Operations Manager review is required to activate.</div>
+                        @if(!$isReady)
+                            <div style="font-size: 0.75rem; color: #b45309; margin-top: 2px;">Operational requirements submitted. All remaining checklist items (including website pricing under Pricing Versions) must be completed before Approve &amp; Activate unlocks.</div>
+                        @else
+                            <div style="font-size: 0.75rem; color: #b45309; margin-top: 2px;">All 100% setup requirements have been submitted. An Operations Manager review is required to activate.</div>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -142,6 +151,11 @@
                                         </li>
                                     @endforeach
                                 </ul>
+                                @if($key === 'financials')
+                                    <div style="margin-top: 0.375rem; font-size: 0.75rem; color: #64748b;">
+                                        Configured by Supply / Management / Finance before final property activation (website pricing may differ from MOU rent).
+                                    </div>
+                                @endif
                             </div>
                         @else
                             <div style="font-size: 0.75rem; color: #166534; margin-top: 0.25rem;">

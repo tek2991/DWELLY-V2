@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Properties\Pages;
 
+use App\Domain\Auth\Enums\RoleName;
 use App\Domain\Mou\Enums\MouType;
 use App\Domain\Mou\Models\Mou;
 use App\Domain\Mou\Services\MouWorkflowService;
@@ -11,6 +12,7 @@ use App\Domain\Opportunity\Models\FinancialModel;
 use App\Domain\Party\Models\OwnerProfile;
 use App\Domain\Party\Models\Party;
 use App\Domain\Party\Models\PartyBankAccount;
+use App\Domain\Property\Models\Property;
 use App\Filament\Resources\Properties\PropertyResource;
 use App\Filament\Resources\Properties\RelationManagers\AdditionalDocumentsRelationManager;
 use App\Filament\Resources\Properties\RelationManagers\MappedDocumentsRelationManager;
@@ -63,14 +65,30 @@ class PropertyFinancials extends Page implements HasForms
             return false;
         }
 
-        // Demand Managers and Operations Executives are strictly forbidden from viewing financials
-        if ($user->hasAnyRole(['Demand Manager', 'Operations Executive']) && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Operations Manager', 'Supply Manager', 'Admin', 'Super Admin'])) {
+        $record = $parameters['record'] ?? null;
+        $property = $record instanceof Property ? $record : new Property;
+
+        return $user->can('viewFinancials', $property);
+    }
+
+    protected function canManageFinancialTerms(): bool
+    {
+        $user = auth()->user();
+        if (! $user || ! $this->record) {
             return false;
         }
 
-        return $user->can('property.financials.view')
-            || $user->can('finance.access')
-            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Operations Manager', 'Supply Manager', 'Admin', 'Super Admin']);
+        return $user->can('manageFinancials', $this->record);
+    }
+
+    protected function canMutatePendingUpdateMou(?Mou $mou): bool
+    {
+        $user = auth()->user();
+        if (! $user || ! $mou) {
+            return false;
+        }
+
+        return $this->canManageFinancialTerms() || $user->can('update', $mou);
     }
 
     public ?array $data = [];
@@ -137,7 +155,7 @@ class PropertyFinancials extends Page implements HasForms
 
         // Apply Bank Masking for roles without unmasked bank permissions
         $user = auth()->user();
-        $canViewUnmasked = $user && ($user->can('property.bank.view_unmasked') || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Admin', 'Super Admin']));
+        $canViewUnmasked = $user && ($user->hasRole(RoleName::BUSINESS_OWNER->value) || $user->can('property.bank.view_unmasked'));
         if (! $canViewUnmasked && ! empty($bankDetails['account_number'])) {
             $rawAcc = (string) $bankDetails['account_number'];
             $last4 = substr($rawAcc, -4);
@@ -252,7 +270,8 @@ class PropertyFinancials extends Page implements HasForms
                                             ->label('Update Pricing Policy')
                                             ->icon('heroicon-o-currency-rupee')
                                             ->color('primary')
-                                            ->visible(fn() => $this->pendingPricingMou === null)
+                                            ->visible(fn () => $this->pendingPricingMou === null && $this->canManageFinancialTerms())
+                                            ->authorize(fn () => $this->canManageFinancialTerms())
                                             ->form([
                                                 Select::make('financial_model_id')
                                                     ->label('Financial Model')
@@ -295,7 +314,8 @@ class PropertyFinancials extends Page implements HasForms
                                             ->label(fn() => $this->pendingPricingMou?->hasMedia('draft_pdf') ? 'Regenerate PDF' : 'Generate PDF')
                                             ->icon('heroicon-o-document-arrow-down')
                                             ->color('warning')
-                                            ->visible(fn() => in_array($this->pendingPricingMou?->status, [MouStatus::DRAFT, MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED, MouStatus::SIGNED_COPY_UPLOADED]))
+                                            ->visible(fn() => in_array($this->pendingPricingMou?->status, [MouStatus::DRAFT, MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED, MouStatus::SIGNED_COPY_UPLOADED]) && $this->canMutatePendingUpdateMou($this->pendingPricingMou))
+                                            ->authorize(fn () => $this->canMutatePendingUpdateMou($this->pendingPricingMou))
                                             ->action(function () {
                                                 $mou = $this->pendingPricingMou;
                                                 app(MouWorkflowService::class)->generatePdf($mou);
@@ -307,7 +327,8 @@ class PropertyFinancials extends Page implements HasForms
                                             ->label('Upload Signed MOU')
                                             ->icon('heroicon-o-document-arrow-up')
                                             ->color('info')
-                                            ->visible(fn() => in_array($this->pendingPricingMou?->status, [MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED, MouStatus::SIGNED_COPY_UPLOADED]))
+                                            ->visible(fn() => in_array($this->pendingPricingMou?->status, [MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED, MouStatus::SIGNED_COPY_UPLOADED]) && $this->canMutatePendingUpdateMou($this->pendingPricingMou))
+                                            ->authorize(fn () => $this->canMutatePendingUpdateMou($this->pendingPricingMou))
                                             ->form([
                                                 FileUpload::make('signed_pdf')
                                                     ->label('Signed PDF File')
@@ -326,7 +347,8 @@ class PropertyFinancials extends Page implements HasForms
                                             ->label('Verify & Apply')
                                             ->icon('heroicon-o-check-badge')
                                             ->color('success')
-                                            ->visible(fn() => $this->pendingPricingMou?->status === MouStatus::SIGNED_COPY_UPLOADED && (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Admin', 'Super Admin']) || auth()->user()?->can('property.financials.manage')))
+                                            ->visible(fn () => $this->pendingPricingMou?->status === MouStatus::SIGNED_COPY_UPLOADED && (auth()->user()?->can('verify', $this->pendingPricingMou) ?? false))
+                                            ->authorize(fn () => $this->pendingPricingMou !== null && (auth()->user()?->can('verify', $this->pendingPricingMou) ?? false))
                                             ->requiresConfirmation()
                                             ->action(function () {
                                                 $mou = $this->pendingPricingMou;
@@ -373,7 +395,8 @@ class PropertyFinancials extends Page implements HasForms
                                                 ->label('Edit Proposed Details')
                                                 ->icon('heroicon-o-pencil-square')
                                                 ->color('gray')
-                                                ->visible(fn() => in_array($this->pendingPricingMou?->status, [MouStatus::DRAFT, MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED]))
+                                                ->visible(fn () => in_array($this->pendingPricingMou?->status, [MouStatus::DRAFT, MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED]) && $this->canMutatePendingUpdateMou($this->pendingPricingMou))
+                                                ->authorize(fn () => $this->canMutatePendingUpdateMou($this->pendingPricingMou))
                                                 ->fillForm(fn() => [
                                                     'financial_model_id' => $this->pendingPricingMou?->legal_terms['financial_model_id'] ?? null,
                                                     'fee_percentage' => $this->pendingPricingMou?->legal_terms['fee_percentage'] ?? 12,
@@ -403,6 +426,8 @@ class PropertyFinancials extends Page implements HasForms
                                                 ->label('Cancel Update')
                                                 ->icon('heroicon-o-x-circle')
                                                 ->color('danger')
+                                                ->visible(fn () => $this->pendingPricingMou !== null && $this->canMutatePendingUpdateMou($this->pendingPricingMou))
+                                                ->authorize(fn () => $this->canMutatePendingUpdateMou($this->pendingPricingMou))
                                                 ->requiresConfirmation()
                                                 ->action(function () {
                                                     $this->pendingPricingMou?->update(['status' => MouStatus::CANCELLED]);
@@ -446,12 +471,17 @@ class PropertyFinancials extends Page implements HasForms
                                             })
                                             ->visible(function () {
                                                 $user = auth()->user();
-                                                if (! $user || (! $user->can('property.bank.push') && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Admin', 'Super Admin']))) {
+                                                if (! $user || (! $user->hasRole(RoleName::BUSINESS_OWNER->value) && ! $user->can('property.bank.push'))) {
                                                     return false;
                                                 }
                                                 $details = $this->data['bank_details'] ?? [];
 
                                                 return ! empty($details['account_number']);
+                                            })
+                                            ->authorize(function (): bool {
+                                                $user = auth()->user();
+
+                                                return (bool) ($user && ($user->hasRole(RoleName::BUSINESS_OWNER->value) || $user->can('property.bank.push')));
                                             })
                                             ->action(function () {
                                                 $party = $this->record->owner_party_id ? Party::find($this->record->owner_party_id) : $this->record->mous()->whereNotNull('party_id')->latest()->first()?->party;
@@ -500,7 +530,8 @@ class PropertyFinancials extends Page implements HasForms
                                             ->label('Update Bank Details')
                                             ->icon('heroicon-o-building-library')
                                             ->color('primary')
-                                            ->visible(fn() => $this->pendingBankMou === null)
+                                            ->visible(fn () => $this->pendingBankMou === null && $this->canManageFinancialTerms())
+                                            ->authorize(fn () => $this->canManageFinancialTerms())
                                             ->form([
                                                 TextInput::make('beneficiary_name')->label('Beneficiary Name')->required(),
                                                 TextInput::make('bank_name')->label('Bank Name')->required(),
@@ -535,7 +566,8 @@ class PropertyFinancials extends Page implements HasForms
                                             ->label(fn() => $this->pendingBankMou?->hasMedia('draft_pdf') ? 'Regenerate PDF' : 'Generate PDF')
                                             ->icon('heroicon-o-document-arrow-down')
                                             ->color('warning')
-                                            ->visible(fn() => in_array($this->pendingBankMou?->status, [MouStatus::DRAFT, MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED, MouStatus::SIGNED_COPY_UPLOADED]))
+                                            ->visible(fn() => in_array($this->pendingBankMou?->status, [MouStatus::DRAFT, MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED, MouStatus::SIGNED_COPY_UPLOADED]) && $this->canMutatePendingUpdateMou($this->pendingBankMou))
+                                            ->authorize(fn () => $this->canMutatePendingUpdateMou($this->pendingBankMou))
                                             ->action(function () {
                                                 $mou = $this->pendingBankMou;
                                                 app(MouWorkflowService::class)->generatePdf($mou);
@@ -547,7 +579,8 @@ class PropertyFinancials extends Page implements HasForms
                                             ->label('Upload Signed MOU')
                                             ->icon('heroicon-o-document-arrow-up')
                                             ->color('info')
-                                            ->visible(fn() => in_array($this->pendingBankMou?->status, [MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED, MouStatus::SIGNED_COPY_UPLOADED]))
+                                            ->visible(fn() => in_array($this->pendingBankMou?->status, [MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED, MouStatus::SIGNED_COPY_UPLOADED]) && $this->canMutatePendingUpdateMou($this->pendingBankMou))
+                                            ->authorize(fn () => $this->canMutatePendingUpdateMou($this->pendingBankMou))
                                             ->form([
                                                 FileUpload::make('signed_pdf')
                                                     ->label('Signed PDF File')
@@ -566,7 +599,8 @@ class PropertyFinancials extends Page implements HasForms
                                             ->label('Verify & Apply')
                                             ->icon('heroicon-o-check-badge')
                                             ->color('success')
-                                            ->visible(fn() => $this->pendingBankMou?->status === MouStatus::SIGNED_COPY_UPLOADED && (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Admin', 'Super Admin']) || auth()->user()?->can('property.financials.manage')))
+                                            ->visible(fn () => $this->pendingBankMou?->status === MouStatus::SIGNED_COPY_UPLOADED && (auth()->user()?->can('verify', $this->pendingBankMou) ?? false))
+                                            ->authorize(fn () => $this->pendingBankMou !== null && (auth()->user()?->can('verify', $this->pendingBankMou) ?? false))
                                             ->requiresConfirmation()
                                             ->action(function () {
                                                 $mou = $this->pendingBankMou;
@@ -612,7 +646,7 @@ class PropertyFinancials extends Page implements HasForms
                                                         return 'N/A';
                                                     }
                                                     $user = auth()->user();
-                                                    $canViewUnmasked = $user && ($user->can('property.bank.view_unmasked') || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Admin', 'Super Admin']));
+                                                    $canViewUnmasked = $user && ($user->hasRole(RoleName::BUSINESS_OWNER->value) || $user->can('property.bank.view_unmasked'));
                                                     if (! $canViewUnmasked) {
                                                         $last4 = substr((string) $raw, -4);
 
@@ -630,7 +664,8 @@ class PropertyFinancials extends Page implements HasForms
                                                 ->label('Edit Proposed Details')
                                                 ->icon('heroicon-o-pencil-square')
                                                 ->color('gray')
-                                                ->visible(fn() => in_array($this->pendingBankMou?->status, [MouStatus::DRAFT, MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED]))
+                                                ->visible(fn() => in_array($this->pendingBankMou?->status, [MouStatus::DRAFT, MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED]) && $this->canMutatePendingUpdateMou($this->pendingBankMou))
+                                                ->authorize(fn () => $this->canMutatePendingUpdateMou($this->pendingBankMou))
                                                 ->fillForm(fn() => [
                                                     'beneficiary_name' => $this->pendingBankMou?->bank_details['beneficiary_name'] ?? null,
                                                     'bank_name' => $this->pendingBankMou?->bank_details['bank_name'] ?? null,
@@ -655,6 +690,8 @@ class PropertyFinancials extends Page implements HasForms
                                                 ->label('Cancel Update')
                                                 ->icon('heroicon-o-x-circle')
                                                 ->color('danger')
+                                                ->visible(fn () => $this->pendingBankMou !== null && $this->canMutatePendingUpdateMou($this->pendingBankMou))
+                                                ->authorize(fn () => $this->canMutatePendingUpdateMou($this->pendingBankMou))
                                                 ->requiresConfirmation()
                                                 ->action(function () {
                                                     $this->pendingBankMou?->update(['status' => MouStatus::CANCELLED]);
@@ -688,7 +725,8 @@ class PropertyFinancials extends Page implements HasForms
                                             ->label('Update Signatory Details')
                                             ->icon('heroicon-o-user-plus')
                                             ->color('primary')
-                                            ->visible(fn() => $this->pendingSignatoryMou === null)
+                                            ->visible(fn () => $this->pendingSignatoryMou === null && $this->canManageFinancialTerms())
+                                            ->authorize(fn () => $this->canManageFinancialTerms())
                                             ->form([
                                                 Toggle::make('is_signatory_different')
                                                     ->label('Is Signatory Authority different from Property Owner?')
@@ -769,7 +807,8 @@ class PropertyFinancials extends Page implements HasForms
                                             ->label(fn() => $this->pendingSignatoryMou?->hasMedia('draft_pdf') ? 'Regenerate PDF' : 'Generate PDF')
                                             ->icon('heroicon-o-document-arrow-down')
                                             ->color('warning')
-                                            ->visible(fn() => in_array($this->pendingSignatoryMou?->status, [MouStatus::DRAFT, MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED, MouStatus::SIGNED_COPY_UPLOADED]))
+                                            ->visible(fn() => in_array($this->pendingSignatoryMou?->status, [MouStatus::DRAFT, MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED, MouStatus::SIGNED_COPY_UPLOADED]) && $this->canMutatePendingUpdateMou($this->pendingSignatoryMou))
+                                            ->authorize(fn () => $this->canMutatePendingUpdateMou($this->pendingSignatoryMou))
                                             ->action(function () {
                                                 $mou = $this->pendingSignatoryMou;
                                                 app(MouWorkflowService::class)->generatePdf($mou);
@@ -781,7 +820,8 @@ class PropertyFinancials extends Page implements HasForms
                                             ->label('Upload Signed MOU')
                                             ->icon('heroicon-o-document-arrow-up')
                                             ->color('info')
-                                            ->visible(fn() => in_array($this->pendingSignatoryMou?->status, [MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED, MouStatus::SIGNED_COPY_UPLOADED]))
+                                            ->visible(fn() => in_array($this->pendingSignatoryMou?->status, [MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED, MouStatus::SIGNED_COPY_UPLOADED]) && $this->canMutatePendingUpdateMou($this->pendingSignatoryMou))
+                                            ->authorize(fn () => $this->canMutatePendingUpdateMou($this->pendingSignatoryMou))
                                             ->form([
                                                 FileUpload::make('signed_pdf')
                                                     ->label('Signed PDF File')
@@ -800,7 +840,8 @@ class PropertyFinancials extends Page implements HasForms
                                             ->label('Verify & Apply')
                                             ->icon('heroicon-o-check-badge')
                                             ->color('success')
-                                            ->visible(fn() => $this->pendingSignatoryMou?->status === MouStatus::SIGNED_COPY_UPLOADED)
+                                            ->visible(fn () => $this->pendingSignatoryMou?->status === MouStatus::SIGNED_COPY_UPLOADED && (auth()->user()?->can('verify', $this->pendingSignatoryMou) ?? false))
+                                            ->authorize(fn () => $this->pendingSignatoryMou !== null && (auth()->user()?->can('verify', $this->pendingSignatoryMou) ?? false))
                                             ->requiresConfirmation()
                                             ->action(function () {
                                                 $mou = $this->pendingSignatoryMou;
@@ -844,7 +885,8 @@ class PropertyFinancials extends Page implements HasForms
                                                 ->label('Edit Proposed Details')
                                                 ->icon('heroicon-o-pencil-square')
                                                 ->color('gray')
-                                                ->visible(fn() => in_array($this->pendingSignatoryMou?->status, [MouStatus::DRAFT, MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED]))
+                                                ->visible(fn() => in_array($this->pendingSignatoryMou?->status, [MouStatus::DRAFT, MouStatus::PDF_GENERATED, MouStatus::DOWNLOADED]) && $this->canMutatePendingUpdateMou($this->pendingSignatoryMou))
+                                                ->authorize(fn () => $this->canMutatePendingUpdateMou($this->pendingSignatoryMou))
                                                 ->fillForm(fn() => [
                                                     'is_signatory_different' => $this->pendingSignatoryMou?->is_signatory_different ?? true,
                                                     'signatory_details' => [
@@ -887,6 +929,8 @@ class PropertyFinancials extends Page implements HasForms
                                                 ->label('Cancel Update')
                                                 ->icon('heroicon-o-x-circle')
                                                 ->color('danger')
+                                                ->visible(fn () => $this->pendingSignatoryMou !== null && $this->canMutatePendingUpdateMou($this->pendingSignatoryMou))
+                                                ->authorize(fn () => $this->canMutatePendingUpdateMou($this->pendingSignatoryMou))
                                                 ->requiresConfirmation()
                                                 ->action(function () {
                                                     $this->pendingSignatoryMou?->update(['status' => MouStatus::CANCELLED]);

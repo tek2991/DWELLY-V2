@@ -2,21 +2,56 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Auth\Enums\RoleName;
 use App\Domain\Opportunity\Enums\OpportunityStatus;
 use App\Domain\Opportunity\Models\Opportunity;
 use App\Filament\Resources\Operations\OpportunityResource;
+use App\Models\Branch;
 use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tek2991\Accounting\Models\Organization;
 use Tests\TestCase;
 
 class OpportunityResourceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_can_create_opportunity_with_mandatory_fields()
+    protected Branch $branch;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $org = Organization::create([
+            'name' => 'Dwelly Living Private Limited',
+            'legal_name' => 'Dwelly Living Private Limited',
+        ]);
+
+        $this->branch = Branch::create([
+            'organization_id' => $org->id,
+            'name' => 'Guwahati Branch',
+            'code' => 'GHY',
+            'city' => 'Guwahati',
+            'is_active' => true,
+        ]);
+    }
+
+    protected function createSupplyUser(): User
     {
         $user = User::factory()->create();
+        $user->assignRole(RoleName::SUPPLY_MANAGER->value);
+        $user->branches()->attach($this->branch->id);
+
+        return $user;
+    }
+
+    public function test_can_create_opportunity_with_mandatory_fields()
+    {
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         Livewire::test(OpportunityResource\Pages\CreateOpportunity::class)
@@ -40,7 +75,7 @@ class OpportunityResourceTest extends TestCase
     public function test_creating_opportunity_does_not_collide_with_existing_numbers()
     {
         $year = now()->year;
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         // Pre-create records with 5-digit and 6-digit legacy padding (like OPP-2026-00051 and OPP-2026-000052)
@@ -80,7 +115,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_cannot_create_opportunity_without_owner_phone()
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         Livewire::test(OpportunityResource\Pages\CreateOpportunity::class)
@@ -96,7 +131,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_cannot_create_opportunity_without_assigned_user()
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         Livewire::test(OpportunityResource\Pages\CreateOpportunity::class)
@@ -112,7 +147,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_opportunity_with_only_mandatory_fields_can_be_marked_ready_for_mou()
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $opportunity = Opportunity::create([
@@ -134,7 +169,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_manage_mou_action_redirects_when_opportunity_is_ready_for_mou()
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $opportunity = Opportunity::create([
@@ -155,7 +190,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_opportunity_cannot_be_deleted_via_policy_or_resource(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $opportunity = Opportunity::create([
@@ -177,7 +212,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_edit_opportunity_does_not_have_delete_action_and_can_close_lost(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $opportunity = Opportunity::create([
@@ -206,7 +241,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_cannot_close_lost_if_opportunity_already_converted(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $opportunity = Opportunity::create([
@@ -226,7 +261,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_edit_action_is_disabled_when_opportunity_is_closed_lost(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $opportunity = Opportunity::create([
@@ -250,7 +285,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_cannot_access_edit_page_for_closed_lost_opportunity(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $opportunity = Opportunity::create([
@@ -270,7 +305,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_opportunities_table_is_sorted_by_latest_first(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $older = Opportunity::create([
@@ -299,7 +334,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_expected_rent_and_source_columns_are_hidden_by_default(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $test = Livewire::test(OpportunityResource\Pages\ListOpportunities::class);
@@ -315,7 +350,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_trashed_filter_is_not_present_in_opportunities_table(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $test = Livewire::test(OpportunityResource\Pages\ListOpportunities::class);
@@ -326,7 +361,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_opportunities_tabs_filter_by_status(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $activeOpp = Opportunity::create([
@@ -381,7 +416,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_status_filter_options_only_include_active_pipeline_statuses(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $test = Livewire::test(OpportunityResource\Pages\ListOpportunities::class);
@@ -403,7 +438,7 @@ class OpportunityResourceTest extends TestCase
 
     public function test_edit_action_does_not_exist_on_opportunities_table(): void
     {
-        $user = User::factory()->create();
+        $user = $this->createSupplyUser();
         $this->actingAs($user);
 
         $opportunity = Opportunity::create([

@@ -625,7 +625,9 @@ class MOUResourceTest extends TestCase
 
     public function test_mous_table_is_sorted_by_latest_first(): void
     {
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Business Owner', 'guard_name' => 'web']);
         $user = User::factory()->create();
+        $user->assignRole('Business Owner');
         $this->actingAs($user);
 
         $opp = Opportunity::create([
@@ -657,7 +659,9 @@ class MOUResourceTest extends TestCase
 
     public function test_trashed_filter_is_not_present_in_mous_table(): void
     {
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Business Owner', 'guard_name' => 'web']);
         $user = User::factory()->create();
+        $user->assignRole('Business Owner');
         $this->actingAs($user);
 
         $test = Livewire::test(MOUResource\Pages\ListMOUs::class);
@@ -668,7 +672,9 @@ class MOUResourceTest extends TestCase
 
     public function test_opportunity_column_is_hidden_by_default(): void
     {
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Business Owner', 'guard_name' => 'web']);
         $user = User::factory()->create();
+        $user->assignRole('Business Owner');
         $this->actingAs($user);
 
         $test = Livewire::test(MOUResource\Pages\ListMOUs::class);

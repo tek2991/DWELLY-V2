@@ -9,13 +9,17 @@ use App\Domain\Opportunity\Enums\OpportunityStatus;
 use App\Domain\Opportunity\Models\Opportunity;
 use App\Domain\Property\Models\OnboardingProject;
 use App\Domain\Property\Models\Property;
+use App\Filament\Pages\Properties\OnboardingQueue;
 use App\Filament\Pages\Properties\ReviewQueue;
 use App\Filament\Resources\Properties\Pages\EditProperty;
 use App\Filament\Resources\Properties\Pages\ListProperties;
 use App\Filament\Resources\Properties\Pages\PropertyFinancials;
 use App\Filament\Resources\Properties\RelationManagers\PricingVersionsRelationManager;
+use App\Filament\Resources\Properties\RelationManagers\RoomsRelationManager;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -290,5 +294,135 @@ class SupplyAndOnboardingRbacTest extends TestCase
         $this->assertFalse(PricingVersionsRelationManager::canViewForRecord($property, EditProperty::class));
         Livewire::test(ListProperties::class)
             ->assertTableActionHidden('financials', $property);
+    }
+
+    public function test_roleless_user_is_denied_across_onboarding_pipeline(): void
+    {
+        $roleless = User::factory()->create();
+        $property = Property::create(['building_name' => 'No Role Villa', 'status' => 'Onboarding']);
+        $opp = Opportunity::create([
+            'number' => 'OPP-NRL-01',
+            'title' => 'No Role Lead',
+            'owner_name' => 'Test',
+            'owner_phone' => '9999999999',
+            'assigned_user_id' => $this->supplyManager->id,
+            'status' => OpportunityStatus::NEW,
+        ]);
+        $mou = Mou::create([
+            'number' => 'MOU-NRL-01',
+            'opportunity_id' => $opp->id,
+            'status' => MouStatus::SIGNED_COPY_UPLOADED,
+            'type' => MouType::ONBOARDING,
+        ]);
+
+        $this->assertFalse($roleless->can('viewAny', Opportunity::class));
+        $this->assertFalse($roleless->can('create', Opportunity::class));
+        $this->assertFalse($roleless->can('viewAny', Mou::class));
+        $this->assertFalse($roleless->can('verify', $mou));
+        $this->assertFalse($roleless->can('viewAny', Property::class));
+        $this->assertFalse($roleless->can('update', $property));
+        $this->assertFalse($roleless->can('review', $property));
+        $this->assertFalse($roleless->can('activate', $property));
+
+        $this->actingAs($roleless);
+        $this->assertFalse(OnboardingQueue::canAccess());
+        $this->assertFalse(ReviewQueue::canAccess());
+        $this->assertFalse($roleless->canAccessPanel(Filament::getDefaultPanel()));
+    }
+
+    public function test_custom_role_permissions_and_revocation_govern_onboarding_access(): void
+    {
+        $property = Property::create(['building_name' => 'Custom Role Villa', 'status' => 'Vacant']);
+        OnboardingProject::create(['property_id' => $property->id, 'status' => 'Activated']);
+
+        $customRole = Role::create([
+            'name' => 'Quality Onboarding Lead',
+            'display_name' => 'Quality Onboarding Lead',
+            'guard_name' => 'web',
+            'is_system' => false,
+        ]);
+        $customRole->syncPermissions([
+            'property.viewAny',
+            'property.update',
+            'property.review',
+            'property.activate',
+            'property.structure.update',
+        ]);
+
+        $customUser = User::factory()->create();
+        $customUser->assignRole($customRole);
+
+        $this->actingAs($customUser);
+        $this->assertTrue(ReviewQueue::canAccess());
+        $this->assertTrue($customUser->can('review', $property));
+        $this->assertTrue($customUser->can('activate', $property));
+        $this->assertTrue($customUser->can('updateStructure', $property));
+        $this->assertTrue($customUser->can('update', $property));
+
+        // Revoking property.review from Operations Manager must revoke ReviewQueue access (no hardcoded role bypass)
+        $opsRole = Role::where('name', 'Operations Manager')->firstOrFail();
+        $opsRole->revokePermissionTo('property.review');
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->actingAs($this->opsManager->fresh());
+        $this->assertFalse($this->opsManager->fresh()->can('review', $property));
+        $this->assertFalse(ReviewQueue::canAccess());
+    }
+
+    public function test_properties_table_is_listed_toggle_and_room_structure_mutations_enforce_permissions(): void
+    {
+        $org = \Tek2991\Accounting\Models\Organization::create([
+            'name' => 'Dwelly Living Private Limited',
+            'legal_name' => 'Dwelly Living Private Limited',
+        ]);
+        $branch = \App\Models\Branch::create([
+            'organization_id' => $org->id,
+            'name' => 'Guwahati Central',
+            'code' => 'GHY-01',
+            'city' => 'Guwahati',
+        ]);
+        foreach ([$this->opsExecutive, $this->opsManager, $this->demandManager] as $u) {
+            $u->branches()->syncWithoutDetaching([$branch->id]);
+        }
+
+        $onboardingProp = Property::create([
+            'branch_id' => $branch->id,
+            'building_name' => 'Onboarding Rooms Villa',
+            'status' => 'Onboarding',
+            'is_listed' => false,
+        ]);
+        OnboardingProject::create(['property_id' => $onboardingProp->id, 'status' => 'Draft']);
+
+        $liveProp = Property::create([
+            'branch_id' => $branch->id,
+            'building_name' => 'Live Rooms Villa',
+            'status' => 'Vacant',
+            'is_listed' => true,
+        ]);
+        OnboardingProject::create(['property_id' => $liveProp->id, 'status' => 'Activated']);
+
+        // Demand Manager cannot toggle is_listed
+        $this->actingAs($this->demandManager);
+        $this->assertFalse($this->demandManager->can('update', $onboardingProp));
+        $listComponent = Livewire::test(ListProperties::class)
+            ->assertTableActionHidden('onboarding', $onboardingProp);
+        $isListedCol = $listComponent->instance()->getTable()->getColumn('is_listed')->record($onboardingProp);
+        $this->assertTrue($isListedCol->isDisabled());
+        $listComponent->call('updateTableColumnState', 'is_listed', $onboardingProp->getKey(), true);
+        $this->assertFalse((bool) $onboardingProp->fresh()->is_listed);
+
+        // Operations Executive can mutate rooms during onboarding, but NOT once Activated
+        $this->actingAs($this->opsExecutive);
+        $rmOnboarding = new RoomsRelationManager;
+        $rmOnboarding->ownerRecord = $onboardingProp;
+        $this->assertTrue($rmOnboarding->canMutateRooms());
+
+        $rmLive = new RoomsRelationManager;
+        $rmLive->ownerRecord = $liveProp;
+        $this->assertFalse($rmLive->canMutateRooms());
+
+        // Operations Manager has property.structure.update post-activation
+        $this->actingAs($this->opsManager);
+        $this->assertTrue($rmLive->canMutateRooms());
     }
 }

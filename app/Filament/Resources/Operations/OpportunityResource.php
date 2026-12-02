@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Operations;
 
+use App\Domain\Auth\Enums\RoleName;
 use App\Domain\Opportunity\Models\Opportunity;
 use App\Filament\Infolists\Components\ActivityTimeline;
 use App\Filament\Resources\Operations\OpportunityResource\Pages;
@@ -32,6 +33,14 @@ class OpportunityResource extends Resource
     protected static ?string $navigationLabel = 'Sales Opportunities';
 
     protected static ?int $navigationSort = 2;
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        $user = auth()->user();
+
+        return static::canViewAny()
+            && ($user?->hasRole(RoleName::BUSINESS_OWNER->value) || ($user?->can('opportunity.access') ?? false));
+    }
 
     public static function canViewAny(): bool
     {

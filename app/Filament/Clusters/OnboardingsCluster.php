@@ -2,6 +2,8 @@
 
 namespace App\Filament\Clusters;
 
+use App\Filament\Pages\Properties\OnboardingQueue;
+use App\Filament\Pages\Properties\ReviewQueue;
 use Filament\Clusters\Cluster;
 use Filament\Support\Icons\Heroicon;
 
@@ -16,4 +18,9 @@ class OnboardingsCluster extends Cluster
     protected static ?int $navigationSort = 3;
 
     protected static ?string $slug = 'onboardings';
+
+    public static function canAccess(): bool
+    {
+        return OnboardingQueue::canAccess() || ReviewQueue::canAccess();
+    }
 }

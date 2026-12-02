@@ -26,12 +26,7 @@ class MouPolicy
             return null;
         }
 
-        if ($user->hasRole(RoleName::BUSINESS_OWNER) || $user->hasRole('admin')) {
-            return true;
-        }
-
-        // Backward-compatibility for unassigned users in legacy test factories
-        if ($user->roles->isEmpty()) {
+        if ($user->hasRole(RoleName::BUSINESS_OWNER)) {
             return true;
         }
 
@@ -40,17 +35,17 @@ class MouPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->can('mou.viewAny') || $user->roles->isEmpty();
+        return $user->can('mou.viewAny');
     }
 
     public function view(User $user, Mou $mou): bool
     {
-        return $user->can('mou.view') || $user->roles->isEmpty();
+        return $user->can('mou.view');
     }
 
     public function create(User $user): bool
     {
-        return $user->can('mou.create') || $user->roles->isEmpty();
+        return $user->can('mou.create');
     }
 
     public function update(User $user, Mou $mou): bool
@@ -60,7 +55,7 @@ class MouPolicy
             return false;
         }
 
-        if ($user->hasRole(RoleName::BUSINESS_OWNER) || $user->hasRole('admin') || $user->roles->isEmpty()) {
+        if ($user->hasRole(RoleName::BUSINESS_OWNER)) {
             return true;
         }
 
@@ -79,7 +74,7 @@ class MouPolicy
             return false;
         }
 
-        if ($user->hasRole(RoleName::BUSINESS_OWNER) || $user->hasRole('admin') || $user->roles->isEmpty()) {
+        if ($user->hasRole(RoleName::BUSINESS_OWNER)) {
             return true;
         }
 
@@ -93,7 +88,7 @@ class MouPolicy
             return false;
         }
 
-        if ($user->hasRole(RoleName::BUSINESS_OWNER) || $user->hasRole('admin') || $user->roles->isEmpty()) {
+        if ($user->hasRole(RoleName::BUSINESS_OWNER)) {
             return true;
         }
 
@@ -106,7 +101,7 @@ class MouPolicy
             return false;
         }
 
-        if ($user->hasRole(RoleName::BUSINESS_OWNER) || $user->hasRole('admin') || $user->roles->isEmpty()) {
+        if ($user->hasRole(RoleName::BUSINESS_OWNER)) {
             return true;
         }
 

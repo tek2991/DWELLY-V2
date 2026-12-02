@@ -9,8 +9,6 @@ use App\Filament\Resources\Properties\Pages\PropertyFinancials;
 use App\Filament\Resources\Properties\PropertyResource;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
@@ -170,6 +168,7 @@ class PropertiesTable
 
                 ToggleColumn::make('is_listed')
                     ->label('Listed')
+                    ->disabled(fn (Property $record): bool => ! (auth()->user()?->can('update', $record) ?? false))
                     ->sortable(),
 
                 TextColumn::make('created_at')
@@ -194,7 +193,7 @@ class PropertiesTable
                     ->icon('heroicon-o-clipboard-document-check')
                     ->color('warning')
                     ->tooltip('Open Onboarding Dashboard')
-                    ->hidden(fn (Property $record): bool => $record->onboardingProject?->status === 'Activated')
+                    ->visible(fn (Property $record): bool => PropertyResource::canEdit($record) && $record->onboardingProject?->status !== 'Activated')
                     ->url(fn (Property $record): string => PropertyResource::getUrl('onboarding', ['record' => $record])),
 
                 Action::make('financials')
@@ -214,9 +213,7 @@ class PropertiesTable
                     ->openUrlInNewTab(),
             ])
             ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
+                // Deletion of properties is not permitted
             ]);
     }
 }

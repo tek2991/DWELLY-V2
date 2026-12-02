@@ -2,6 +2,7 @@
 
 namespace App\Domain\Shared\Scopes;
 
+use App\Domain\Auth\Enums\RoleName;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Scope;
@@ -24,8 +25,10 @@ class BranchScope implements Scope
         $currentBranchId = $branchContext->getCurrentId();
         $isAllBranches = $branchContext->isAllBranches();
 
-        // 2. Business Owner (or admin role)
-        $isOwner = method_exists($user, 'hasRole') && ($user->hasRole('Business Owner') || $user->hasRole('admin'));
+        // 2. Business Owner (all-branch access)
+        $isOwner = method_exists($user, 'hasAllBranchAccess')
+            ? $user->hasAllBranchAccess()
+            : (method_exists($user, 'hasRole') && $user->hasRole(RoleName::BUSINESS_OWNER->value));
 
         if ($isOwner) {
             // If the owner explicitly chose a specific branch in the switcher, scope to that branch
@@ -36,29 +39,26 @@ class BranchScope implements Scope
             return;
         }
 
-        // 3. Regular Branch Staff (Operations Executive, Operations Manager, Accountant, etc.)
+        // 3. Regular Branch Staff (all non-owner roles)
         $userBranchIds = method_exists($user, 'branches')
             ? $user->branches()->pluck('branches.id')->toArray()
             : [];
 
         // If staff user is not assigned to any branch
         if (empty($userBranchIds)) {
-            // If the user has a restricted staff role, they must not access resources without an assigned branch
-            $isRestrictedStaff = method_exists($user, 'hasAnyRole') && $user->hasAnyRole([
-                'Operations Executive',
-                'Operations Manager',
-                'Accountant',
-            ]);
-
-            if ($isRestrictedStaff) {
+            // Any user with an assigned non-owner role (including custom roles) must have branch assignment
+            $hasAssignedRoles = method_exists($user, 'roles') && $user->roles()->exists();
+            if ($hasAssignedRoles) {
                 $builder->whereRaw('1 = 0');
+
                 return;
             }
 
-            // Unassigned users (e.g. general test runners without branch configuration)
+            // Temporary compatibility for legacy non-onboarding feature tests running roleless users (Option A phased rollout)
             if ($currentBranchId && ! $isAllBranches) {
                 $builder->where($column, $currentBranchId);
             }
+
             return;
         }
 

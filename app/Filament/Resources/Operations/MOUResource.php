@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Operations;
 
+use App\Domain\Auth\Enums\RoleName;
 use App\Domain\Mou\Enums\MouType;
 use App\Domain\Mou\Models\Mou;
 use App\Domain\Mou\Services\MouService;
@@ -44,6 +45,14 @@ class MOUResource extends Resource
     protected static ?string $navigationLabel = 'Owner MOUs';
 
     protected static ?int $navigationSort = 3;
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        $user = auth()->user();
+
+        return static::canViewAny()
+            && ($user?->hasRole(RoleName::BUSINESS_OWNER->value) || ($user?->can('mou.access') ?? false));
+    }
 
     public static function canViewAny(): bool
     {
@@ -128,6 +137,7 @@ class MOUResource extends Resource
                     MouStatus::SIGNED_COPY_UPLOADED,
                 ]) && static::canEdit($record));
             })
+            ->authorize(fn (?Mou $record): bool => (bool) ($record && static::canEdit($record)))
             ->slideOver()
             ->modalWidth('7xl')
             ->modalHeading(fn (?Mou $record) => "MOU Agreement Customizer — #{$record?->number}")
@@ -427,6 +437,7 @@ class MOUResource extends Resource
                     MouStatus::SIGNED_COPY_UPLOADED,
                 ]) && static::canEdit($record));
             })
+            ->authorize(fn (?Mou $record): bool => (bool) ($record && static::canEdit($record)))
             ->requiresConfirmation(fn (?Mou $record) => (bool) $record?->hasMedia('draft_pdf'))
             ->modalHeading(fn (?Mou $record) => $record?->hasMedia('draft_pdf') ? 'Regenerate Draft PDF' : 'Generate Draft PDF')
             ->modalDescription(fn (?Mou $record) => $record?->hasMedia('signed_pdf')
@@ -461,6 +472,7 @@ class MOUResource extends Resource
                     MouStatus::SIGNED_COPY_UPLOADED,
                 ]) && static::canEdit($record));
             })
+            ->authorize(fn (?Mou $record): bool => (bool) ($record && static::canEdit($record)))
             ->form([
                 Forms\Components\FileUpload::make('signed_pdf')
                     ->label('Signed PDF File')
@@ -482,6 +494,7 @@ class MOUResource extends Resource
             ->icon('heroicon-o-users')
             ->color('primary')
             ->visible(fn (?Mou $record) => $record && ! $record->party_id && static::canEdit($record))
+            ->authorize(fn (?Mou $record): bool => (bool) ($record && static::canEdit($record)))
             ->fillForm(function (Mou $record): array {
                 $resolvedPan = $record->getResolvedPanNumber();
                 $existingParty = $resolvedPan ? app(IdentityResolutionService::class)->findPartyByPan($resolvedPan) : null;
@@ -524,6 +537,7 @@ class MOUResource extends Resource
             ->icon('heroicon-o-pencil-square')
             ->color('primary')
             ->visible(fn (?Mou $record) => $record && $record->party_id && static::canEdit($record))
+            ->authorize(fn (?Mou $record): bool => (bool) ($record && static::canEdit($record)))
             ->fillForm(function (Mou $record): array {
                 $party = $record->party;
                 if (! $party) {
@@ -576,6 +590,7 @@ class MOUResource extends Resource
             ->icon('heroicon-o-check-badge')
             ->color('success')
             ->visible(fn (?Mou $record) => $record?->status === MouStatus::SIGNED_COPY_UPLOADED && (auth()->user()?->can('verify', $record) ?? false))
+            ->authorize(fn (?Mou $record): bool => (bool) ($record && (auth()->user()?->can('verify', $record) ?? false)))
             ->requiresConfirmation()
             ->modalHeading('Verify & Legally Approve MOU')
             ->modalDescription('Confirming verification will lock all legal terms and unlock property conversion.')
@@ -594,6 +609,7 @@ class MOUResource extends Resource
             ->icon('heroicon-o-building-office')
             ->color('success')
             ->visible(fn (?Mou $record) => $record?->status === MouStatus::VERIFIED && ($record?->type === MouType::ONBOARDING || $record?->type === null) && (auth()->user()?->can('convert', $record) ?? false))
+            ->authorize(fn (?Mou $record): bool => (bool) ($record && (auth()->user()?->can('convert', $record) ?? false)))
             ->requiresConfirmation()
             ->modalHeading('Convert Verified MOU into Active Property')
             ->modalDescription('This will create an official property record, establish unit structures, and transition onboarding workflow.')
@@ -620,6 +636,7 @@ class MOUResource extends Resource
                 MouStatus::COMPLETED,
                 MouStatus::CANCELLED,
             ]) && (auth()->user()?->can('archive', $record) ?? false))
+            ->authorize(fn (?Mou $record): bool => (bool) ($record && (auth()->user()?->can('archive', $record) ?? false)))
             ->requiresConfirmation()
             ->modalHeading('Archive MOU')
             ->modalDescription('Are you sure you want to archive this MOU? The corresponding opportunity will also be marked as Closed Lost.')
@@ -652,6 +669,7 @@ class MOUResource extends Resource
             ->icon('heroicon-o-banknotes')
             ->color('primary')
             ->visible(fn (?Mou $record) => $record && $record->party_id && empty($record->bank_details) && $record->status === MouStatus::DRAFT && static::canEdit($record))
+            ->authorize(fn (?Mou $record): bool => (bool) ($record && static::canEdit($record)))
             ->form([
                 Forms\Components\TextInput::make('bank_name')->required(),
                 Forms\Components\TextInput::make('account_holder_name')->required(),

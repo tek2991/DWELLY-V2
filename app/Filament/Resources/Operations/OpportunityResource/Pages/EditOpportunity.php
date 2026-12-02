@@ -62,6 +62,7 @@ class EditOpportunity extends EditRecord
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
                 ->visible(fn (Opportunity $record) => ! in_array($record->status, [OpportunityStatus::CONVERTED, OpportunityStatus::CLOSED_LOST, OpportunityStatus::MOU_SIGNED]) && (auth()->user()?->can('update', $record) ?? false))
+                ->authorize(fn (Opportunity $record): bool => auth()->user()?->can('update', $record) ?? false)
                 ->modalHeading('Mark Lead as Closed / Lost')
                 ->modalDescription('Specify the reason for losing this opportunity.')
                 ->form([

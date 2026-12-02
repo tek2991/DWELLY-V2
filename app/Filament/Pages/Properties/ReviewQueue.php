@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\Properties;
 
+use App\Domain\Auth\Enums\RoleName;
 use App\Domain\Property\Enums\OnboardingStatus;
 use App\Domain\Property\Models\Property;
 use App\Domain\Property\Services\PropertyOnboardingValidator;
@@ -45,12 +46,8 @@ class ReviewQueue extends Page implements HasTable
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
-
-        return $user->can('property.review')
-            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Admin', 'Super Admin']);
+        return $user->hasRole(RoleName::BUSINESS_OWNER->value)
+            || $user->can('property.review');
     }
 
     public function table(Table $table): Table

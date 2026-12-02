@@ -24,12 +24,7 @@ class OpportunityPolicy
             return null;
         }
 
-        if ($user->hasRole(RoleName::BUSINESS_OWNER) || $user->hasRole('admin')) {
-            return true;
-        }
-
-        // Backward-compatibility for unassigned users in legacy test factories
-        if ($user->roles->isEmpty()) {
+        if ($user->hasRole(RoleName::BUSINESS_OWNER)) {
             return true;
         }
 
@@ -38,17 +33,17 @@ class OpportunityPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->can('opportunity.viewAny') || $user->roles->isEmpty();
+        return $user->can('opportunity.viewAny');
     }
 
     public function view(User $user, Opportunity $opportunity): bool
     {
-        return $user->can('opportunity.view') || $user->roles->isEmpty();
+        return $user->can('opportunity.view');
     }
 
     public function create(User $user): bool
     {
-        return $user->can('opportunity.create') || $user->roles->isEmpty();
+        return $user->can('opportunity.create');
     }
 
     public function update(User $user, Opportunity $opportunity): bool
@@ -63,7 +58,7 @@ class OpportunityPolicy
             return false;
         }
 
-        if ($user->hasRole(RoleName::BUSINESS_OWNER) || $user->hasRole('admin') || $user->roles->isEmpty()) {
+        if ($user->hasRole(RoleName::BUSINESS_OWNER)) {
             return true;
         }
 

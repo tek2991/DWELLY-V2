@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Operations\OpportunityResource\Pages;
 
+use App\Domain\Auth\Enums\RoleName;
 use App\Domain\Mou\Models\Mou;
 use App\Domain\Opportunity\Enums\OpportunityStatus;
 use App\Domain\Opportunity\Models\Opportunity;
@@ -64,7 +65,7 @@ class ViewOpportunity extends ViewRecord
                     if ($record->status === OpportunityStatus::CLOSED_LOST) {
                         $user = auth()->user();
 
-                        return $user?->hasRole(\App\Domain\Auth\Enums\RoleName::BUSINESS_OWNER) || $user?->hasRole('admin') || ($user?->roles->isEmpty() ?? false) || ($user?->can('opportunity.update') ?? false);
+                        return $user?->hasRole(RoleName::BUSINESS_OWNER->value) || ($user?->can('opportunity.update') ?? false);
                     }
 
                     return OpportunityResource::canEdit($record);
@@ -80,6 +81,7 @@ class ViewOpportunity extends ViewRecord
                 ->modalSubmitActionLabel('Yes, Mark Ready for MOU')
                 ->modalIcon('heroicon-o-check-badge')
                 ->visible(fn (Opportunity $record) => $record->status === OpportunityStatus::NEW && (auth()->user()?->can('update', $record) ?? false))
+                ->authorize(fn (Opportunity $record): bool => auth()->user()?->can('update', $record) ?? false)
                 ->action(function (Opportunity $record) {
                     $readiness = app(OpportunityReadinessService::class)->canCreateMOU($record);
                     if (! $readiness['is_ready']) {
@@ -111,6 +113,14 @@ class ViewOpportunity extends ViewRecord
 
                     return auth()->user()?->can('create', Mou::class) ?? false;
                 })
+                ->authorize(function (Opportunity $record): bool {
+                    $mou = Mou::where('opportunity_id', $record->id)->first();
+                    if ($mou) {
+                        return auth()->user()?->can('view', $mou) ?? false;
+                    }
+
+                    return auth()->user()?->can('create', Mou::class) ?? false;
+                })
                 ->requiresConfirmation(fn (Opportunity $record) => ! Mou::where('opportunity_id', $record->id)->exists())
                 ->modalHeading('Initialize Onboarding MOU')
                 ->modalDescription('This will launch the MOU workspace and pre-populate owner, property estimates, and financial terms.')
@@ -130,6 +140,7 @@ class ViewOpportunity extends ViewRecord
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
                 ->visible(fn (Opportunity $record) => ! in_array($record->status, [OpportunityStatus::CLOSED_LOST, OpportunityStatus::CONVERTED, OpportunityStatus::MOU_SIGNED]) && (auth()->user()?->can('update', $record) ?? false))
+                ->authorize(fn (Opportunity $record): bool => auth()->user()?->can('update', $record) ?? false)
                 ->modalHeading('Mark Lead as Closed / Lost')
                 ->modalDescription('Specify the reason for losing this opportunity.')
                 ->form([

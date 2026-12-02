@@ -12,6 +12,8 @@ use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Mou\Enums\MouType;
 use App\Domain\Mou\Models\Mou;
+use App\Domain\Mou\Services\MouWorkflowService;
+use App\Domain\Mou\Services\PropertyUpdateMouService;
 use App\Domain\Opportunity\Enums\MouStatus;
 use App\Domain\Opportunity\Enums\OpportunityStatus;
 use App\Domain\Opportunity\Models\Opportunity;
@@ -20,10 +22,12 @@ use App\Domain\Party\Enums\VendorOnboardingStatus;
 use App\Domain\Party\Models\Party;
 use App\Domain\Party\Models\VendorTrade;
 use App\Domain\Property\Models\Property;
+use App\Domain\Property\Services\PropertyOnboardingService;
 use App\Filament\Resources\Operations\MOUResource;
 use App\Filament\Resources\Properties\Widgets\OnboardingProgressWidget;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -287,5 +291,63 @@ class WorkflowActionsAuthorizationTest extends TestCase
         $this->assertTrue($this->opsManager->can('review', $audit));
         $this->assertTrue($this->cityManager->can('review', $audit));
         $this->assertTrue($this->owner->can('review', $audit));
+    }
+
+    public function test_domain_services_enforce_authorization_in_authenticated_sessions(): void
+    {
+        $opportunity = Opportunity::create([
+            'number' => 'OPP-SVC-01',
+            'title' => 'Service Auth Test',
+            'owner_name' => 'Owner',
+            'owner_phone' => '9876543210',
+            'assigned_user_id' => $this->supplyManager->id,
+            'status' => OpportunityStatus::NEW,
+        ]);
+
+        $signedMou = Mou::create([
+            'number' => 'MOU-SVC-01',
+            'opportunity_id' => $opportunity->id,
+            'type' => MouType::ONBOARDING,
+            'status' => MouStatus::SIGNED_COPY_UPLOADED,
+            'owner_name' => 'Owner',
+            'owner_phone' => '9876543210',
+        ]);
+
+        // Supply Manager cannot invoke MouWorkflowService::verify directly
+        $this->actingAs($this->supplyManager);
+        try {
+            app(MouWorkflowService::class)->verify($signedMou);
+            $this->fail('Expected AuthorizationException for Supply Manager verify');
+        } catch (AuthorizationException) {
+            $this->assertTrue(true);
+        }
+
+        // Operations Executive cannot invoke PropertyOnboardingService::createPropertyFromMou
+        $verifiedMou = Mou::create([
+            'number' => 'MOU-SVC-02',
+            'opportunity_id' => $opportunity->id,
+            'type' => MouType::ONBOARDING,
+            'status' => MouStatus::VERIFIED,
+            'owner_name' => 'Owner',
+            'owner_phone' => '9876543210',
+        ]);
+
+        $this->actingAs($this->opsExecutive);
+        try {
+            app(PropertyOnboardingService::class)->createPropertyFromMou($verifiedMou);
+            $this->fail('Expected AuthorizationException for Ops Executive convert');
+        } catch (AuthorizationException) {
+            $this->assertTrue(true);
+        }
+
+        // Operations Executive cannot invoke PropertyUpdateMouService::initiateUpdate
+        try {
+            app(PropertyUpdateMouService::class)->initiateUpdate($this->property, MouType::BANK_DETAILS_UPDATE, [
+                'account_number' => '123456',
+            ]);
+            $this->fail('Expected AuthorizationException for Ops Executive initiateUpdate');
+        } catch (AuthorizationException) {
+            $this->assertTrue(true);
+        }
     }
 }

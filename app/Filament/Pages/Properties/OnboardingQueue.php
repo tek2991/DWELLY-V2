@@ -40,7 +40,12 @@ class OnboardingQueue extends Page implements HasTable
 
     public static function canAccess(): bool
     {
-        return true;
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        return $user->can('viewAny', Property::class);
     }
 
     public function table(Table $table): Table
@@ -141,20 +146,16 @@ class OnboardingQueue extends Page implements HasTable
                             return false;
                         }
 
-                        $user = auth()->user();
-                        if (! $user) {
-                            return false;
-                        }
-
-                        return $user->can('review', $record)
-                            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Admin', 'Super Admin']);
+                        return auth()->user()?->can('review', $record) ?? false;
                     })
+                    ->authorize(fn (Property $record): bool => auth()->user()?->can('review', $record) ?? false)
                     ->url(fn (Property $record): string => PropertyResource::getUrl('onboarding', ['record' => $record])),
 
                 Action::make('open_onboarding')
                     ->label('Checklist')
                     ->icon('heroicon-m-clipboard-document-check')
                     ->color('primary')
+                    ->visible(fn (Property $record): bool => PropertyResource::canEdit($record))
                     ->url(fn (Property $record): string => PropertyResource::getUrl('onboarding', ['record' => $record])),
             ]);
     }

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Properties;
 
+use App\Domain\Auth\Enums\RoleName;
 use App\Domain\Property\Models\Property;
 use App\Filament\Resources\Properties\Pages\EditProperty;
 use App\Filament\Resources\Properties\Pages\ListProperties;
@@ -39,6 +40,14 @@ class PropertyResource extends Resource
     protected static ?string $navigationLabel = 'Properties';
 
     protected static ?int $navigationSort = 2;
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        $user = auth()->user();
+
+        return static::canViewAny()
+            && ($user?->hasRole(RoleName::BUSINESS_OWNER->value) || ($user?->can('property.access') ?? false));
+    }
 
     public static function canViewAny(): bool
     {

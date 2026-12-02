@@ -94,6 +94,7 @@ class MOUsTable
                         ->icon('heroicon-o-arrow-up-tray')
                         ->color('primary')
                         ->visible(fn (Mou $record) => MOUResource::canEdit($record))
+                        ->authorize(fn (Mou $record): bool => MOUResource::canEdit($record))
                         ->form([
                             Select::make('document_type')
                                 ->label('Document Type')

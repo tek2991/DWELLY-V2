@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Properties\RelationManagers;
 
+use App\Domain\Property\Models\Property;
 use App\Domain\Property\Models\RoomDefinition;
 use App\Domain\Property\Models\RoomType;
 use App\Filament\Resources\Properties\RelationManagers\Traits\LocksDuringPropertyOnboarding;
@@ -27,6 +28,25 @@ class RoomsRelationManager extends RelationManager
     use LocksDuringPropertyOnboarding;
 
     protected static string $relationship = 'rooms';
+
+    public function canMutateRooms(): bool
+    {
+        $property = $this->getOwnerRecord();
+        $user = auth()->user();
+
+        if (! $property instanceof Property || ! $user) {
+            return false;
+        }
+
+        $status = strtolower($property->status ?? 'draft');
+        $onboardingStatus = $property->onboardingProject?->status ?? 'Draft';
+
+        if (in_array($status, ['draft', 'onboarding']) || $onboardingStatus !== 'Activated') {
+            return $user->can('update', $property);
+        }
+
+        return $user->can('updateStructure', $property);
+    }
 
     public function form(Schema $schema): Schema
     {
@@ -74,7 +94,8 @@ class RoomsRelationManager extends RelationManager
             ])
             ->headerActions([
                 Action::make('addRooms')
-                    ->hidden(fn (RelationManager $livewire) => $livewire->isReadOnly())
+                    ->visible(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms())
+                    ->authorize(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms())
                     ->label('Add Rooms')
                     ->icon('heroicon-o-plus')
                     ->form([
@@ -134,12 +155,18 @@ class RoomsRelationManager extends RelationManager
                     }),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->visible(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms())
+                    ->authorize(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms()),
+                DeleteAction::make()
+                    ->visible(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms())
+                    ->authorize(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->visible(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms())
+                        ->authorize(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms()),
                 ]),
             ]);
     }

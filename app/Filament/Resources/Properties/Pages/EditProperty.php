@@ -32,7 +32,7 @@ class EditProperty extends EditRecord
                 ->icon('heroicon-o-clipboard-document-check')
                 ->color('warning')
                 ->tooltip('Open onboarding setup checklist and progress tracker')
-                ->hidden(fn (Property $record): bool => $record->onboardingProject?->status === 'Activated')
+                ->visible(fn (Property $record): bool => PropertyResource::canEdit($record) && $record->onboardingProject?->status !== 'Activated')
                 ->url(fn (Property $record): string => PropertyResource::getUrl('onboarding', ['record' => $record])),
 
             Action::make('brochure')

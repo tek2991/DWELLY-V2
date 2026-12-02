@@ -14,6 +14,7 @@ use App\Domain\Property\Models\Property;
 use App\Domain\Property\Models\PropertyFinancialTerm;
 use App\Filament\Resources\Properties\Pages\PropertyFinancials;
 use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
@@ -32,7 +33,7 @@ class PropertyUpdateMouTest extends TestCase
     {
         parent::setUp();
 
-        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Business Owner', 'guard_name' => 'web']);
+        $this->seed(RolesAndPermissionsSeeder::class);
         $this->user = User::factory()->create();
         $this->user->assignRole('Business Owner');
         $this->actingAs($this->user);
@@ -187,21 +188,18 @@ class PropertyUpdateMouTest extends TestCase
         $this->assertTrue(PropertyFinancials::canAccess());
 
         // 2. Operations Manager has access
-        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Operations Manager', 'guard_name' => 'web']);
         $manager = User::factory()->create();
         $manager->assignRole('Operations Manager');
         $this->actingAs($manager);
         $this->assertTrue(PropertyFinancials::canAccess());
 
         // 3. Accountant has access
-        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Accountant', 'guard_name' => 'web']);
         $accountant = User::factory()->create();
         $accountant->assignRole('Accountant');
         $this->actingAs($accountant);
         $this->assertTrue(PropertyFinancials::canAccess());
 
         // 4. Operations Executive without finance.access is forbidden
-        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Operations Executive', 'guard_name' => 'web']);
         $executive = User::factory()->create();
         $executive->assignRole('Operations Executive');
         $this->actingAs($executive);

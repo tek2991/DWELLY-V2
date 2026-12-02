@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Domain\Auth\Enums\RoleName;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -48,7 +49,7 @@ class User extends Authenticatable implements FilamentUser
 
     public function hasAllBranchAccess(): bool
     {
-        return $this->hasAnyRole(['Business Owner', 'admin']);
+        return $this->hasRole(RoleName::BUSINESS_OWNER->value);
     }
 
     /**
@@ -89,9 +90,8 @@ class User extends Authenticatable implements FilamentUser
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        // Allow unassigned users (e.g. in test suites without roles setup)
-        if ($this->roles->isEmpty()) {
-            return true;
+        if ($this->is_active === false || ! $this->roles()->exists()) {
+            return false;
         }
 
         // Dedicated Accounting Panel Gate

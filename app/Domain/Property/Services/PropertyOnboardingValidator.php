@@ -24,9 +24,17 @@ class PropertyOnboardingValidator
         $total = count($steps);
         $progress = $total > 0 ? round(($completed / $total) * 100) : 0;
 
+        $operationalKeys = ['property_info', 'rooms', 'inventory', 'photos', 'utilities', 'establishments'];
+        $operationalSteps = array_intersect_key($steps, array_flip($operationalKeys));
+        $operationalCompleted = count(array_filter($operationalSteps, fn($step) => $step['is_valid']));
+        $operationalTotal = count($operationalSteps);
+        $operationalProgress = $operationalTotal > 0 ? round(($operationalCompleted / $operationalTotal) * 100) : 0;
+
         return [
             'progress' => $progress,
             'is_ready' => $progress == 100,
+            'operational_progress' => $operationalProgress,
+            'is_operationally_ready' => $operationalProgress == 100,
             'steps' => $steps,
         ];
     }
