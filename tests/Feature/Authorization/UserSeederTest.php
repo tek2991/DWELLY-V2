@@ -25,8 +25,8 @@ class UserSeederTest extends TestCase
             RoleName::CITY_MANAGER->value => ['name' => 'City Manager', 'email' => 'city.manager@dwelly.in'],
             RoleName::SUPPLY_MANAGER->value => ['name' => 'Supply Manager', 'email' => 'supply.manager@dwelly.in'],
             RoleName::DEMAND_MANAGER->value => ['name' => 'Demand Manager', 'email' => 'demand.manager@dwelly.in'],
-            RoleName::OPERATIONS_MANAGER->value => ['name' => 'Operations Manager', 'email' => 'ananya.reviewer@dwelly.in'],
-            RoleName::OPERATIONS_EXECUTIVE->value => ['name' => 'Operations Executive', 'email' => 'rahul.operations@dwelly.in'],
+            RoleName::OPERATIONS_MANAGER->value => ['name' => 'Operations Manager', 'email' => 'operation.manager@dwelly.in'],
+            RoleName::OPERATIONS_EXECUTIVE->value => ['name' => 'Operations Executive', 'email' => 'operation.executive@dwelly.in'],
             RoleName::ACCOUNTANT->value => ['name' => 'Accountant', 'email' => 'accountant@dwelly.in'],
         ];
 

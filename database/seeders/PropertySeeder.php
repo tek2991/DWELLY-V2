@@ -334,12 +334,12 @@ class PropertySeeder extends Seeder
         );
 
         $this->executiveUser = User::firstOrCreate(
-            ['email' => 'rahul.operations@dwelly.in'],
+            ['email' => 'operation.executive@dwelly.in'],
             ['name' => 'Operations Executive', 'password' => bcrypt('password')]
         );
 
         $this->reviewerUser = User::firstOrCreate(
-            ['email' => 'ananya.reviewer@dwelly.in'],
+            ['email' => 'operation.manager@dwelly.in'],
             ['name' => 'Operations Manager', 'password' => bcrypt('password')]
         );
 

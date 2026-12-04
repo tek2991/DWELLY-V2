@@ -52,7 +52,7 @@ class UserSeeder extends Seeder
         $allBranchIds = array_values(array_filter([$ghyBranch?->id, $blrBranch?->id]));
         $ghyOnlyIds = $ghyBranch ? [$ghyBranch->id] : $allBranchIds;
 
-        // 2. Seed one user account per system role (preserving legacy emails referenced by seeders/importers)
+        // 2. Seed one user account per system role
         $roleAccounts = [
             RoleName::BUSINESS_OWNER->value => [
                 'name' => 'Dwelly Admin',
@@ -80,13 +80,15 @@ class UserSeeder extends Seeder
             ],
             RoleName::OPERATIONS_MANAGER->value => [
                 'name' => 'Operations Manager',
-                'email' => 'ananya.reviewer@dwelly.in',
+                'email' => 'operation.manager@dwelly.in',
+                'legacy_email' => 'ananya.reviewer@dwelly.in',
                 'branches' => $allBranchIds,
                 'default_branch_id' => $ghyBranch?->id,
             ],
             RoleName::OPERATIONS_EXECUTIVE->value => [
                 'name' => 'Operations Executive',
-                'email' => 'rahul.operations@dwelly.in',
+                'email' => 'operation.executive@dwelly.in',
+                'legacy_email' => 'rahul.operations@dwelly.in',
                 'branches' => $ghyOnlyIds,
                 'default_branch_id' => $ghyBranch?->id,
             ],
@@ -99,18 +101,24 @@ class UserSeeder extends Seeder
         ];
 
         foreach ($roleAccounts as $roleName => $account) {
-            $user = User::firstOrCreate(
-                ['email' => $account['email']],
-                [
+            $user = User::where('email', $account['email'])->first();
+            if (! $user && ! empty($account['legacy_email'])) {
+                $user = User::where('email', $account['legacy_email'])->first();
+            }
+
+            if (! $user) {
+                $user = User::create([
                     'name' => $account['name'],
+                    'email' => $account['email'],
                     'password' => bcrypt('password'),
                     'is_active' => true,
                     'default_branch_id' => $account['default_branch_id'],
-                ]
-            );
+                ]);
+            }
 
             $updates = [
                 'name' => $account['name'],
+                'email' => $account['email'],
                 'is_active' => true,
             ];
 

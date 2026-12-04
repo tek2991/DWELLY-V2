@@ -1450,8 +1450,12 @@ class PropertyCsvImportService
         $this->roomDefinitions = RoomDefinition::pluck('id', 'name')->toArray();
 
         $this->adminUser = User::where('email', 'admin@dwelly.in')->first() ?? User::first();
-        $this->executiveUser = User::where('email', 'rahul.operations@dwelly.in')->first() ?? $this->adminUser;
-        $this->reviewerUser = User::where('email', 'ananya.reviewer@dwelly.in')->first() ?? $this->adminUser;
+        $this->executiveUser = User::where('email', 'operation.executive@dwelly.in')->first()
+            ?? User::where('email', 'rahul.operations@dwelly.in')->first()
+            ?? $this->adminUser;
+        $this->reviewerUser = User::where('email', 'operation.manager@dwelly.in')->first()
+            ?? User::where('email', 'ananya.reviewer@dwelly.in')->first()
+            ?? $this->adminUser;
     }
 
     /**
