@@ -18,6 +18,7 @@ class EditAudit extends EditRecord
                 ->label('Perform Inspection')
                 ->icon('heroicon-o-clipboard-document-check')
                 ->color('primary')
+                ->visible(fn () => auth()->user()?->can('inspect', $this->getRecord()) ?? false)
                 ->disabled(fn () => blank($this->getRecord()->inspector_id))
                 ->tooltip(fn () => blank($this->getRecord()->inspector_id) ? 'Please assign an inspector before performing inspection.' : null)
                 ->url(fn () => blank($this->getRecord()->inspector_id) ? null : AuditResource::getUrl('inspect', ['record' => $this->getRecord()])),
@@ -26,7 +27,7 @@ class EditAudit extends EditRecord
                 ->label('Open Review Page')
                 ->icon('heroicon-o-clipboard-document-check')
                 ->color('warning')
-                ->visible(fn () => $this->getRecord()->canReview())
+                ->visible(fn () => $this->getRecord()->canReview() && (auth()->user()?->can('review', $this->getRecord()) ?? false))
                 ->url(fn () => AuditResource::getUrl('review', ['record' => $this->getRecord()])),
 
             Action::make('pdfReport')

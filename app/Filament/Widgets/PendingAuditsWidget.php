@@ -14,6 +14,11 @@ class PendingAuditsWidget extends BaseWidget
 {
     protected static ?int $sort = 4;
 
+    public static function canView(): bool
+    {
+        return \App\Filament\Pages\Operations\ReviewQueue::canAccess();
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -45,6 +50,7 @@ class PendingAuditsWidget extends BaseWidget
                 Action::make('review')
                     ->label('Review')
                     ->icon('heroicon-m-eye')
+                    ->visible(fn (Audit $record): bool => auth()->user()?->can('review', $record) ?? false)
                     ->url(fn (Audit $record): string => AuditResource::getUrl('review', ['record' => $record])),
             ])
             ->heading('Audits Requiring Review & Approval')

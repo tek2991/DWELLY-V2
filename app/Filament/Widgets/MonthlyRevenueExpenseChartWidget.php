@@ -21,6 +21,19 @@ class MonthlyRevenueExpenseChartWidget extends ChartWidget
 
     public ?string $filter = '6';
 
+    public static function canView(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        return $user->can('accounting.reports.view')
+            || $user->can('finance.access')
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant'])
+            || $user->roles->isEmpty();
+    }
+
     protected function getFilters(): ?array
     {
         return [

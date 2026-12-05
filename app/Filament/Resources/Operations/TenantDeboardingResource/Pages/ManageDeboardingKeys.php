@@ -39,7 +39,7 @@ class ManageDeboardingKeys extends EditRecord
         }
 
         return $user->can('deboarding.keys.return')
-            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Operations Executive', 'Accountant']);
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Operations Executive']);
     }
 
     public function form(Schema $schema): Schema

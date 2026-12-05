@@ -22,6 +22,19 @@ class DashboardCadenceOverviewWidget extends Widget
 
     protected static ?int $sort = 3;
 
+    public static function canView(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        return $user->can('billing.viewAny')
+            || $user->can('payout.viewAny')
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant'])
+            || $user->roles->isEmpty();
+    }
+
     public function getLeaseExpirationsData(): array
     {
         $activeExpiring = TenancyAgreement::where('status', 'active')

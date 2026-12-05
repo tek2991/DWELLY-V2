@@ -610,6 +610,8 @@ class TenantDeboardingForm
                                         'settled' => 'Fully Settled / Closed',
                                     ])
                                     ->default('pending')
+                                    ->disabled(fn () => ! (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (auth()->user() && auth()->user()->roles->isEmpty())))
+                                    ->dehydrated(fn () => (bool) (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (auth()->user() && auth()->user()->roles->isEmpty())))
                                     ->required(),
 
                                 Select::make('refund_payment_mode')
@@ -660,6 +662,8 @@ class TenantDeboardingForm
                         Select::make('status')
                             ->label('Deboarding Workflow Stage')
                             ->options(DeboardingStatus::class)
+                            ->disabled(fn ($record) => $record && ! (auth()->user()?->can('complete', $record) ?? false))
+                            ->dehydrated(fn ($record) => ! $record || (auth()->user()?->can('complete', $record) ?? false))
                             ->required(),
                     ]),
             ]);

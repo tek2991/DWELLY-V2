@@ -18,6 +18,8 @@ class ReviewAudit extends Page
 
     public function mount(Audit $record): void
     {
+        abort_unless(auth()->user()?->can('review', $record) ?? false, 403);
+
         $this->record = $record->load('categories.items.evidence', 'reviewer', 'inspector', 'completedBy', 'property');
         
         // Let's use the service to make sure if we need to set in review, we do it properly
@@ -46,6 +48,7 @@ class ReviewAudit extends Page
                 ->label('Inspection Page')
                 ->color('gray')
                 ->icon('heroicon-o-clipboard-document-list')
+                ->visible(fn (): bool => auth()->user()?->can('inspect', $this->record) ?? false)
                 ->url(fn () => AuditResource::getUrl('inspect', ['record' => $this->record])),
         ];
     }

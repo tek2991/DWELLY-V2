@@ -96,6 +96,7 @@
                 </span>
             @endif
 
+            @if(auth()->user()?->can('billing.viewAny') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']))
             <a href="{{ \App\Filament\Resources\Billing\InvoicesResource::getUrl('index', ['tab' => 'maintenance']) }}"
                target="_blank"
                style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.6875rem; font-weight: 600; color: #2563eb; text-decoration: none; padding: 0.25rem 0.5rem; border-radius: 0.25rem; background: rgba(37, 99, 235, 0.08);"
@@ -103,6 +104,7 @@
                 <span>Invoices &amp; Receivables</span>
                 <svg style="width: 0.75rem; height: 0.75rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
             </a>
+            @endif
         </div>
     </div>
 
@@ -110,6 +112,7 @@
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
         
         {{-- Card 1: Client Invoice (Receivable) --}}
+        @if(auth()->user()?->can('billing.view') || auth()->user()?->can('billing.viewAny') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']))
         <div style="background: rgba(128, 128, 128, 0.02); border: 1px solid rgba(128, 128, 128, 0.15); border-left: 4px solid {{ $invoice ? '#10b981' : ($isDwelly || $isDirect ? '#94a3b8' : '#3b82f6') }}; border-radius: 0.625rem; padding: 0.875rem 1rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.625rem;">
             <div>
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.375rem;">
@@ -165,8 +168,10 @@
                 </div>
             </div>
         </div>
+        @endif
 
         {{-- Card 2: Contractor Vendor Bills (Payable) --}}
+        @if(auth()->user()?->can('billing.bill.viewAny') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']))
         <div style="background: rgba(128, 128, 128, 0.02); border: 1px solid rgba(128, 128, 128, 0.15); border-left: 4px solid {{ $allBilled ? '#10b981' : ($totalQuotesCount > 0 ? '#f59e0b' : '#94a3b8') }}; border-radius: 0.625rem; padding: 0.875rem 1rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.625rem;">
             <div>
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.375rem;">
@@ -240,8 +245,10 @@
                 </div>
             </div>
         </div>
+        @endif
 
         {{-- Card 3: Financial Net Impact & Margin --}}
+        @if(auth()->user()?->can('maintenance.margin.view') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']))
         <div style="background: rgba(128, 128, 128, 0.02); border: 1px solid rgba(128, 128, 128, 0.15); border-left: 4px solid {{ $isDwelly ? '#f59e0b' : ($marginAmount >= 0 ? '#10b981' : '#ef4444') }}; border-radius: 0.625rem; padding: 0.875rem 1rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.625rem;">
             <div>
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.375rem;">
@@ -300,6 +307,7 @@
                 </div>
             </div>
         </div>
+        @endif
 
     </div>
 </div>

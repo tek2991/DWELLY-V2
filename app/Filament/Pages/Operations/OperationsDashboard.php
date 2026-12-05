@@ -48,6 +48,27 @@ class OperationsDashboard extends Page
 
     public ?string $propertyFilter = null;
 
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->roles->isEmpty()) {
+            return true;
+        }
+
+        return $user->hasAnyRole([
+            'Business Owner',
+            'City Manager',
+            'Supply Manager',
+            'Demand Manager',
+            'Operations Manager',
+            'Operations Executive',
+        ]);
+    }
+
     public function setTab(string $tab): void
     {
         $this->activeTab = $tab;
@@ -60,8 +81,10 @@ class OperationsDashboard extends Page
 
     public function getQuickActions(): array
     {
-        return [
-            [
+        $actions = [];
+
+        if (OpportunityResource::canCreate()) {
+            $actions[] = [
                 'label' => 'New Lead / Opportunity',
                 'description' => 'Onboard property lead',
                 'icon' => 'heroicon-m-sparkles',
@@ -69,8 +92,11 @@ class OperationsDashboard extends Page
                 'bg_light' => '#eef2ff',
                 'border_color' => '#c7d2fe',
                 'url' => OpportunityResource::getUrl('create'),
-            ],
-            [
+            ];
+        }
+
+        if (TenancyAgreementResource::canCreate()) {
+            $actions[] = [
                 'label' => 'New Tenancy / Lease',
                 'description' => 'Draft lease agreement',
                 'icon' => 'heroicon-m-document-text',
@@ -78,8 +104,11 @@ class OperationsDashboard extends Page
                 'bg_light' => '#ecfdf5',
                 'border_color' => '#a7f3d0',
                 'url' => TenancyAgreementResource::getUrl('create'),
-            ],
-            [
+            ];
+        }
+
+        if (MaintenanceRequestResource::canCreate()) {
+            $actions[] = [
                 'label' => 'New Maintenance Ticket',
                 'description' => 'Log repair or issue',
                 'icon' => 'heroicon-m-wrench-screwdriver',
@@ -87,8 +116,11 @@ class OperationsDashboard extends Page
                 'bg_light' => '#fef2f2',
                 'border_color' => '#fecaca',
                 'url' => MaintenanceRequestResource::getUrl('create'),
-            ],
-            [
+            ];
+        }
+
+        if (AuditResource::canCreate()) {
+            $actions[] = [
                 'label' => 'Schedule Audit',
                 'description' => 'Property inspection',
                 'icon' => 'heroicon-m-clipboard-document-check',
@@ -96,8 +128,11 @@ class OperationsDashboard extends Page
                 'bg_light' => '#fffbeb',
                 'border_color' => '#fde68a',
                 'url' => AuditResource::getUrl('create'),
-            ],
-            [
+            ];
+        }
+
+        if (TaskResource::canCreate()) {
+            $actions[] = [
                 'label' => 'Create Work Order / Task',
                 'description' => 'Assign team task',
                 'icon' => 'heroicon-m-plus-circle',
@@ -105,8 +140,10 @@ class OperationsDashboard extends Page
                 'bg_light' => '#f5f3ff',
                 'border_color' => '#ddd6fe',
                 'url' => TaskResource::getUrl('create'),
-            ],
-        ];
+            ];
+        }
+
+        return $actions;
     }
 
     public function getTabCounts(): array

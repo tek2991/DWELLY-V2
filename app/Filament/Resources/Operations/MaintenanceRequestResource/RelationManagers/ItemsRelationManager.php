@@ -30,6 +30,21 @@ class ItemsRelationManager extends RelationManager
 
     protected static \BackedEnum|string|null $icon = 'heroicon-o-clipboard-document-list';
 
+    public function canCreate(): bool
+    {
+        return auth()->user()?->can('update', $this->getOwnerRecord()) ?? false;
+    }
+
+    public function canEdit(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return auth()->user()?->can('update', $this->getOwnerRecord()) ?? false;
+    }
+
+    public function canDelete(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return auth()->user()?->can('update', $this->getOwnerRecord()) ?? false;
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema

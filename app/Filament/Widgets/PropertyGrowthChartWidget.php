@@ -13,6 +13,11 @@ class PropertyGrowthChartWidget extends ChartWidget
 
     protected ?string $maxHeight = '260px';
 
+    public static function canView(): bool
+    {
+        return \App\Filament\Resources\Properties\PropertyResource::canViewAny();
+    }
+
     public ?string $filter = '6';
 
     protected function getFilters(): ?array

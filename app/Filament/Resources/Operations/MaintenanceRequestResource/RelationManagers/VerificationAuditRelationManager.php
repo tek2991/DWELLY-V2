@@ -106,6 +106,7 @@ class VerificationAuditRelationManager extends RelationManager
                     ->label('Open Audit')
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('primary')
+                    ->visible(fn (Audit $record): bool => auth()->user()?->can('update', $record) ?? false)
                     ->url(fn(Audit $record): string => AuditResource::getUrl('edit', ['record' => $record])),
             ])
             ->emptyStateHeading('No Quality Verification Audit Initiated')

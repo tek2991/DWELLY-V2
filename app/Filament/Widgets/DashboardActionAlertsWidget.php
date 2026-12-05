@@ -105,45 +105,70 @@ class DashboardActionAlertsWidget extends Widget
             ->where('status', OpportunityStatus::READY_FOR_MOU)
             ->count();
 
-        return [
-            'opportunities' => [
+        $alerts = [];
+
+        if (OpportunityResource::canViewAny()) {
+            $alerts['opportunities'] = [
                 'count' => $activeOpportunitiesCount,
                 'ready_count' => $readyForMouCount,
                 'url' => OpportunityResource::getUrl() . '?activeTab=active',
-            ],
-            'maintenance' => [
+            ];
+        }
+
+        if (MaintenanceRequestResource::canViewAny()) {
+            $alerts['maintenance'] = [
                 'count' => $maintenanceCount,
                 'urgent_count' => $urgentMaintenanceCount,
                 'url' => MaintenanceRequestResource::getUrl(),
-            ],
-            'tasks' => [
+            ];
+        }
+
+        if (TaskResource::canViewAny()) {
+            $alerts['tasks'] = [
                 'count' => $tasksCount,
                 'overdue_count' => $overdueTasksCount,
                 'url' => TaskResource::getUrl(),
-            ],
-            'audits' => [
+            ];
+        }
+
+        if (AuditResource::canViewAny()) {
+            $alerts['audits'] = [
                 'count' => $pendingAuditsCount,
                 'url' => AuditResource::getUrl(),
-            ],
-            'rent' => [
+            ];
+        }
+
+        if (\App\Filament\Pages\Billing\BulkGenerateMonthlyRent::canAccess()) {
+            $alerts['rent'] = [
                 'count' => $pendingRentCount,
                 'total' => $pendingRentTotal,
                 'url' => url('/operations/bulk-generate-monthly-rent'),
-            ],
-            'payouts' => [
+            ];
+        }
+
+        if (\App\Filament\Pages\Billing\BulkGenerateOwnerPayouts::canAccess()) {
+            $alerts['payouts'] = [
                 'count' => $pendingPayoutsCount,
                 'total' => $pendingPayoutsTotal,
                 'url' => url('/operations/bulk-generate-owner-payouts'),
-            ],
-            'deboardings' => [
+            ];
+        }
+
+        if (TenantDeboardingResource::canViewAny()) {
+            $alerts['deboardings'] = [
                 'count' => $activeDeboardingsCount,
                 'url' => TenantDeboardingResource::getUrl(),
-            ],
-            'expiring_leases' => [
+            ];
+        }
+
+        if (\App\Filament\Resources\TenancyAgreements\TenancyAgreementResource::canViewAny()) {
+            $alerts['expiring_leases'] = [
                 'count' => $expiringLeasesCount,
                 'total' => $expiringRentTotal,
                 'url' => url('/operations/operations-dashboard?tab=renewals'),
-            ],
-        ];
+            ];
+        }
+
+        return $alerts;
     }
 }

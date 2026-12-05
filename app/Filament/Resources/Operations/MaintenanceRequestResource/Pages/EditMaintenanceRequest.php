@@ -26,21 +26,23 @@ class EditMaintenanceRequest extends EditRecord
         $statusLabel = e($status->getLabel());
 
         $quoteBadge = '';
-        if (! $this->record->is_direct_vendor) {
-            $quote = $this->record->currentClientQuote ?? $this->record->clientQuotes()->where('status', '!=', 'archived')->latest()->first();
-            if ($quote) {
-                if ($quote->status === 'approved') {
-                    $quoteBadge = '<span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(16, 185, 129, 0.15); color: #047857; border: 1px solid rgba(16, 185, 129, 0.3);">✅ Quotation Approved</span>';
-                } elseif ($quote->status === 'rejected') {
-                    $quoteBadge = '<span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(239, 68, 68, 0.15); color: #b91c1c; border: 1px solid rgba(239, 68, 68, 0.3);">❌ Quotation Rejected</span>';
-                } else {
-                    $quoteBadge = '<span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(245, 158, 11, 0.15); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.3);">⏳ Quotation Approval Pending</span>';
+        if (auth()->user()?->can('viewAny', MaintenanceClientQuote::class) ?? false) {
+            if (! $this->record->is_direct_vendor) {
+                $quote = $this->record->currentClientQuote ?? $this->record->clientQuotes()->where('status', '!=', 'archived')->latest()->first();
+                if ($quote) {
+                    if ($quote->status === 'approved') {
+                        $quoteBadge = '<span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(16, 185, 129, 0.15); color: #047857; border: 1px solid rgba(16, 185, 129, 0.3);">✅ Quotation Approved</span>';
+                    } elseif ($quote->status === 'rejected') {
+                        $quoteBadge = '<span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(239, 68, 68, 0.15); color: #b91c1c; border: 1px solid rgba(239, 68, 68, 0.3);">❌ Quotation Rejected</span>';
+                    } else {
+                        $quoteBadge = '<span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(245, 158, 11, 0.15); color: #b45309; border: 1px solid rgba(245, 158, 11, 0.3);">⏳ Quotation Approval Pending</span>';
+                    }
+                } elseif (filled($this->record->payer_type)) {
+                    $quoteBadge = '<span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(37, 99, 235, 0.15); color: #1e40af; border: 1px solid rgba(37, 99, 235, 0.3);">📝 Quotation Required</span>';
                 }
-            } elseif (filled($this->record->payer_type)) {
-                $quoteBadge = '<span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(37, 99, 235, 0.15); color: #1e40af; border: 1px solid rgba(37, 99, 235, 0.3);">📝 Quotation Required</span>';
+            } else {
+                $quoteBadge = '<span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(100, 116, 139, 0.15); color: #334155; border: 1px solid rgba(100, 116, 139, 0.3);">🛠 Direct Repair Route</span>';
             }
-        } else {
-            $quoteBadge = '<span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(100, 116, 139, 0.15); color: #334155; border: 1px solid rgba(100, 116, 139, 0.3);">🛠 Direct Repair Route</span>';
         }
 
         $lockedBadge = '';
@@ -51,8 +53,7 @@ class EditMaintenanceRequest extends EditRecord
         return new HtmlString(
             '<div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: #6b7280; margin-top: 0.25rem; flex-wrap: wrap;">'.
             '<span>Status: <strong style="color: inherit; font-weight: 700;">'.$statusLabel.'</strong></span>'.
-            '<span style="color: #cbd5e1;">&bull;</span>'.
-            $quoteBadge.
+            ($quoteBadge ? '<span style="color: #cbd5e1;">&bull;</span>'.$quoteBadge : '').
             ($lockedBadge ? '<span style="color: #cbd5e1;">&bull;</span>'.$lockedBadge : '').
             '</div>'
         );
@@ -65,9 +66,14 @@ class EditMaintenanceRequest extends EditRecord
                 ->label('Open Quotations & Settlement')
                 ->icon('heroicon-o-calculator')
                 ->color('indigo')
-                ->visible(fn () => ! $this->record->is_direct_vendor
-                    && (bool) ($this->record->currentClientQuote ?? $this->record->clientQuotes()->where('status', '!=', 'archived')->first())
-                    && (auth()->user()?->can('viewAny', MaintenanceClientQuote::class) ?? true))
+                ->visible(function () {
+                    if ($this->record->is_direct_vendor) {
+                        return false;
+                    }
+                    $quote = $this->record->currentClientQuote ?? $this->record->clientQuotes()->where('status', '!=', 'archived')->first();
+
+                    return (bool) $quote && (auth()->user()?->can('update', $quote) ?? false);
+                })
                 ->url(fn () => MaintenanceQuotationResource::getUrl('edit', ['record' => $this->record->currentClientQuote ?? $this->record->clientQuotes()->where('status', '!=', 'archived')->first()]))
                 ->openUrlInNewTab(),
 
@@ -77,7 +83,7 @@ class EditMaintenanceRequest extends EditRecord
                 ->color('primary')
                 ->visible(fn () => ! $this->record->is_direct_vendor
                     && ! ($this->record->currentClientQuote ?? $this->record->clientQuotes()->where('status', '!=', 'archived')->first())
-                    && (auth()->user()?->can('create', MaintenanceClientQuote::class) ?? true))
+                    && (auth()->user()?->can('create', MaintenanceClientQuote::class) ?? false))
                 ->disabled(fn () => blank($this->record->payer_type))
                 ->tooltip(fn () => blank($this->record->payer_type) ? 'Please select Who Pays? in the form first.' : 'Launch quotation job in Maintenance & Field Ops')
                 ->requiresConfirmation()
@@ -236,7 +242,9 @@ class EditMaintenanceRequest extends EditRecord
                 ->color('info')
                 ->button()
                 ->size('sm')
-                ->visible(fn () => filled($this->record->triggered_audit_id) && (bool) $this->record->triggeredAudit)
+                ->visible(fn () => filled($this->record->triggered_audit_id)
+                    && (bool) $this->record->triggeredAudit
+                    && (auth()->user()?->can('inspect', $this->record->triggeredAudit) ?? false))
                 ->url(fn () => AuditResource::getUrl('inspect', ['record' => $this->record->triggeredAudit]))
                 ->openUrlInNewTab(),
 

@@ -96,9 +96,10 @@
                 @endif
             </div>
         @else
-            @if($clientInvoice || $vendorBills->isNotEmpty())
+            @if(($clientInvoice && (auth()->user()?->can('billing.view') || auth()->user()?->can('billing.viewAny') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager'])))
+                || ($vendorBills->isNotEmpty() && (auth()->user()?->can('billing.bill.viewAny') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']))))
                 <div style="padding: 0.5rem 0.625rem; border-radius: 0.375rem; background: rgba(128, 128, 128, 0.05); border: 1px solid rgba(128, 128, 128, 0.2); margin-bottom: 0.75rem; font-size: 0.75rem;">
-                    @if($clientInvoice)
+                    @if($clientInvoice && (auth()->user()?->can('billing.view') || auth()->user()?->can('billing.viewAny') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager'])))
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.25rem;">
                             <span style="color: #1e40af; font-weight: 700;">Invoice #{{ $clientInvoice->invoice_number }}</span>
                             <span style="font-weight: 700; color: #059669;">₹{{ number_format((float) $clientInvoice->grand_total, 2) }}</span>
@@ -108,7 +109,7 @@
                         </a>
                     @endif
 
-                    @if($vendorBills->isNotEmpty())
+                    @if($vendorBills->isNotEmpty() && (auth()->user()?->can('billing.bill.viewAny') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager'])))
                         <div style="margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px dashed rgba(128, 128, 128, 0.2);">
                             <span style="color: #be123c; font-weight: 700;">{{ $vendorBills->count() }} Vendor Bill(s)</span>
                         </div>

@@ -141,6 +141,8 @@ class RepairExecutionRelationManager extends RelationManager
                     ->label('Update Repair Work')
                     ->icon('heroicon-o-wrench')
                     ->color('primary')
+                    ->visible(fn (): bool => auth()->user()?->can('superviseRepair', $this->getOwnerRecord()) ?? false)
+                    ->authorize(fn (): bool => auth()->user()?->can('superviseRepair', $this->getOwnerRecord()) ?? false)
                     ->modalHeading(fn (MaintenanceRequestItem $record) => 'Reported Defect: '.($record->issue_description ?: 'Defect Item'))
                     ->modalDescription(function (MaintenanceRequestItem $record) {
                         $target = $record->getFormattedTargetLabel();

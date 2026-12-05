@@ -102,6 +102,8 @@ class AdditionalDocumentsRelationManager extends Component implements HasActions
                 Action::make('addDocument')
                     ->label('Upload Document')
                     ->icon('heroicon-o-arrow-up-tray')
+                    ->visible(fn (): bool => auth()->user()?->can('mou.verify') || auth()->user()?->can('mou.update') || auth()->user()?->can('property.update') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Supply Manager']) || (bool) auth()->user()?->roles->isEmpty())
+                    ->authorize(fn (): bool => auth()->user()?->can('mou.verify') || auth()->user()?->can('mou.update') || auth()->user()?->can('property.update') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Supply Manager']) || (bool) auth()->user()?->roles->isEmpty())
                     ->form([
                         Select::make('document_type')
                             ->label('Document Type')
@@ -166,7 +168,9 @@ class AdditionalDocumentsRelationManager extends Component implements HasActions
                         return response()->download($record->getPath(), $record->file_name);
                     }),
 
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->visible(fn (): bool => auth()->user()?->can('mou.verify') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager']) || (bool) auth()->user()?->roles->isEmpty())
+                    ->authorize(fn (): bool => auth()->user()?->can('mou.verify') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager']) || (bool) auth()->user()?->roles->isEmpty()),
             ])
             ->defaultSort('created_at', 'desc');
     }

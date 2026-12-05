@@ -36,6 +36,7 @@
     <div class="operational-action-grid">
         
         <!-- 1. Active Opportunities / Supply Pipeline -->
+        @if(isset($alerts['opportunities']))
         <a href="{{ $alerts['opportunities']['url'] }}" style="text-decoration: none; color: inherit; display: block;">
             <div style="background: #ffffff; border: 1px solid #e0e7ff; border-radius: 0.625rem; padding: 0.875rem 1rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: all 0.2s ease; border-left: 4px solid #6366f1; height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
                 <div style="display: flex; align-items: flex-start; justify-content: space-between;">
@@ -57,8 +58,10 @@
                 </div>
             </div>
         </a>
+        @endif
 
         <!-- 2. Urgent Maintenance -->
+        @if(isset($alerts['maintenance']))
         <a href="{{ $alerts['maintenance']['url'] }}" style="text-decoration: none; color: inherit; display: block;">
             <div style="background: #ffffff; border: 1px solid #fee2e2; border-radius: 0.625rem; padding: 0.875rem 1rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: all 0.2s ease; border-left: 4px solid #ef4444; height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
                 <div style="display: flex; align-items: flex-start; justify-content: space-between;">
@@ -80,8 +83,10 @@
                 </div>
             </div>
         </a>
+        @endif
 
         <!-- 2. Pending Works & Tasks -->
+        @if(isset($alerts['tasks']))
         <a href="{{ $alerts['tasks']['url'] }}" style="text-decoration: none; color: inherit; display: block;">
             <div style="background: #ffffff; border: 1px solid #ffedd5; border-radius: 0.625rem; padding: 0.875rem 1rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: all 0.2s ease; border-left: 4px solid #f97316; height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
                 <div style="display: flex; align-items: flex-start; justify-content: space-between;">
@@ -103,8 +108,10 @@
                 </div>
             </div>
         </a>
+        @endif
 
         <!-- 3. Audits Pending Review -->
+        @if(isset($alerts['audits']))
         <a href="{{ $alerts['audits']['url'] }}" style="text-decoration: none; color: inherit; display: block;">
             <div style="background: #ffffff; border: 1px solid #f3e8ff; border-radius: 0.625rem; padding: 0.875rem 1rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: all 0.2s ease; border-left: 4px solid #a855f7; height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
                 <div style="display: flex; align-items: flex-start; justify-content: space-between;">
@@ -126,8 +133,10 @@
                 </div>
             </div>
         </a>
+        @endif
 
         <!-- 4. Rent Collections Pending -->
+        @if(isset($alerts['rent']))
         <a href="{{ $alerts['rent']['url'] }}" style="text-decoration: none; color: inherit; display: block;">
             <div style="background: #ffffff; border: 1px solid #dcfce7; border-radius: 0.625rem; padding: 0.875rem 1rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: all 0.2s ease; border-left: 4px solid #22c55e; height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
                 <div style="display: flex; align-items: flex-start; justify-content: space-between;">
@@ -149,8 +158,10 @@
                 </div>
             </div>
         </a>
+        @endif
 
         <!-- 5. Owner Payouts Pending -->
+        @if(isset($alerts['payouts']))
         <a href="{{ $alerts['payouts']['url'] }}" style="text-decoration: none; color: inherit; display: block;">
             <div style="background: #ffffff; border: 1px solid #dbeafe; border-radius: 0.625rem; padding: 0.875rem 1rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: all 0.2s ease; border-left: 4px solid #3b82f6; height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
                 <div style="display: flex; align-items: flex-start; justify-content: space-between;">
@@ -172,8 +183,10 @@
                 </div>
             </div>
         </a>
+        @endif
 
         <!-- 6. Active Deboardings -->
+        @if(isset($alerts['deboardings']))
         <a href="{{ $alerts['deboardings']['url'] }}" style="text-decoration: none; color: inherit; display: block;">
             <div style="background: #ffffff; border: 1px solid #ffe4e6; border-radius: 0.625rem; padding: 0.875rem 1rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: all 0.2s ease; border-left: 4px solid #f43f5e; height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
                 <div style="display: flex; align-items: flex-start; justify-content: space-between;">
@@ -195,8 +208,10 @@
                 </div>
             </div>
         </a>
+        @endif
 
         <!-- 7. Expiring Leases (< 60 Days) -->
+        @if(isset($alerts['expiring_leases']))
         <a href="{{ $alerts['expiring_leases']['url'] }}" style="text-decoration: none; color: inherit; display: block;">
             <div style="background: #ffffff; border: 1px solid #ede9fe; border-radius: 0.625rem; padding: 0.875rem 1rem; box-shadow: 0 1px 2px rgba(0,0,0,0.03); transition: all 0.2s ease; border-left: 4px solid #8b5cf6; height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
                 <div style="display: flex; align-items: flex-start; justify-content: space-between;">
@@ -218,6 +233,7 @@
                 </div>
             </div>
         </a>
+        @endif
 
     </div>
 </x-filament::section>

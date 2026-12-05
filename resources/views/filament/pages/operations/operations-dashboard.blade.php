@@ -47,6 +47,7 @@
         <div style="background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 0.3125rem; display: flex; gap: 0.3125rem; overflow-x: auto;">
             
             <!-- Tab 1: Portfolio Pipeline -->
+            @if(\App\Filament\Resources\Properties\PropertyResource::canViewAny() || \App\Filament\Resources\Operations\OpportunityResource::canViewAny())
             <button 
                 type="button"
                 wire:click="setTab('pipeline')"
@@ -57,8 +58,10 @@
                     {{ $tabCounts['pipeline'] }}
                 </span>
             </button>
+            @endif
 
             <!-- Tab 2: Maintenance & Works -->
+            @if(\App\Filament\Resources\Operations\MaintenanceRequestResource::canViewAny() || \App\Filament\Resources\Operations\TaskResource::canViewAny())
             <button 
                 type="button"
                 wire:click="setTab('maintenance')"
@@ -69,8 +72,10 @@
                     {{ $tabCounts['maintenance'] }}
                 </span>
             </button>
+            @endif
 
             <!-- Tab 3: Audits & Quality -->
+            @if(\App\Filament\Resources\Operations\AuditResource::canViewAny())
             <button 
                 type="button"
                 wire:click="setTab('audits')"
@@ -81,8 +86,10 @@
                     {{ $tabCounts['audits'] }}
                 </span>
             </button>
+            @endif
 
             <!-- Tab 4: Move-Ins & Deboardings -->
+            @if(\App\Filament\Resources\TenancyAgreements\TenancyAgreementResource::canViewAny() || \App\Filament\Resources\Operations\TenantDeboardingResource::canViewAny())
             <button 
                 type="button"
                 wire:click="setTab('moveins_moveouts')"
@@ -93,8 +100,10 @@
                     {{ $tabCounts['moveins_moveouts'] }}
                 </span>
             </button>
+            @endif
 
             <!-- Tab 5: Renewals & Expirations -->
+            @if(\App\Filament\Resources\TenancyAgreements\TenancyAgreementResource::canViewAny())
             <button 
                 type="button"
                 wire:click="setTab('renewals')"
@@ -105,6 +114,7 @@
                     {{ $tabCounts['renewals'] }}
                 </span>
             </button>
+            @endif
 
         </div>
 
@@ -513,7 +523,9 @@
                                         </span>
                                     </td>
                                     <td style="padding: 0.625rem 0.5rem; text-align: right;">
-                                        <a href="{{ \App\Filament\Resources\Operations\AuditResource::getUrl('review', ['record' => $audit]) }}" style="font-weight: 700; color: #7e22ce; text-decoration: none;">Review & Approve</a>
+                                        @if(auth()->user()?->can('review', $audit))
+                                            <a href="{{ \App\Filament\Resources\Operations\AuditResource::getUrl('review', ['record' => $audit]) }}" style="font-weight: 700; color: #7e22ce; text-decoration: none;">Review & Approve</a>
+                                        @endif
                                     </td>
                                 </tr>
                             @empty
@@ -779,11 +791,13 @@
                                         </td>
                                         <td style="padding: 0.625rem 0.5rem; text-align: right;">
                                             <div style="display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem;">
-                                                <a href="{{ \App\Filament\Resources\TenancyAgreements\TenancyAgreementResource::getUrl('edit', ['record' => $agr]) }}" 
-                                                   style="font-size: 0.75rem; font-weight: 600; color: #2563eb; text-decoration: none; padding: 0.25rem 0.5rem; background: #eff6ff; border-radius: 0.375rem;">
-                                                    View Lease
-                                                </a>
-                                                @if (! $agr->deboarding)
+                                                @if(\App\Filament\Resources\TenancyAgreements\TenancyAgreementResource::canEdit($agr))
+                                                    <a href="{{ \App\Filament\Resources\TenancyAgreements\TenancyAgreementResource::getUrl('edit', ['record' => $agr]) }}" 
+                                                       style="font-size: 0.75rem; font-weight: 600; color: #2563eb; text-decoration: none; padding: 0.25rem 0.5rem; background: #eff6ff; border-radius: 0.375rem;">
+                                                        View Lease
+                                                    </a>
+                                                @endif
+                                                @if (! $agr->deboarding && auth()->user()?->can('deboard', $agr))
                                                     <a href="{{ \App\Filament\Resources\TenancyAgreements\TenancyAgreementResource::getUrl('deboard', ['record' => $agr]) }}" 
                                                        style="font-size: 0.75rem; font-weight: 600; color: #e11d48; text-decoration: none; padding: 0.25rem 0.5rem; background: #fff1f2; border-radius: 0.375rem;">
                                                         Deboard

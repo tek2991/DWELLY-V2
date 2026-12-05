@@ -15,6 +15,11 @@ class UrgentMaintenanceWidget extends BaseWidget
 {
     protected static ?int $sort = 5;
 
+    public static function canView(): bool
+    {
+        return MaintenanceRequestResource::canViewAny();
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -54,6 +59,7 @@ class UrgentMaintenanceWidget extends BaseWidget
                 Action::make('view')
                     ->label('Manage')
                     ->icon('heroicon-m-wrench-screwdriver')
+                    ->visible(fn (MaintenanceRequest $record): bool => MaintenanceRequestResource::canEdit($record))
                     ->url(fn (MaintenanceRequest $record): string => MaintenanceRequestResource::getUrl('edit', ['record' => $record])),
             ])
             ->heading('Urgent & Active Maintenance Requests')

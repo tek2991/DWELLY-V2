@@ -449,9 +449,12 @@ class MaintenanceRequestForm
                                         }),
                                 ]),
 
-                            // 💳 Financial & Quotations Bridge Section (Visible when a Quotation exists)
+                            // 💳 Financial & Quotations Bridge Section (Visible when a Quotation exists & user can view quotes)
                             Section::make('💳 Financial Quotations & Settlement Job')
-                                ->visible(fn (Get $get, $record) => $record && ! $get('is_direct_vendor') && (bool) ($record->currentClientQuote ?? $record->clientQuotes()->where('status', '!=', 'archived')->first()))
+                                ->visible(fn (Get $get, $record) => $record
+                                    && ! $get('is_direct_vendor')
+                                    && (auth()->user()?->can('viewAny', \App\Domain\Maintenance\Models\MaintenanceClientQuote::class) ?? false)
+                                    && (bool) ($record->currentClientQuote ?? $record->clientQuotes()->where('status', '!=', 'archived')->first()))
                                 ->schema([
                                     Placeholder::make('financial_workflow_bridge')
                                         ->label('')
@@ -485,12 +488,17 @@ class MaintenanceRequestForm
                                                     '</div>';
                                             }
 
+                                            $canEditQuote = auth()->user()?->can('update', $quote) ?? false;
+                                            $editBtn = $canEditQuote
+                                                ? '<a href="'.e($quoteUrl).'" target="_blank" style="display: inline-flex; align-items: center; padding: 6px 14px; background-color: #2563eb; color: #fff; font-weight: 600; font-size: 12px; border-radius: 6px; text-decoration: none;">Open Financial Workflow &rarr;</a>'
+                                                : '';
+
                                             return new HtmlString(
                                                 '<div style="background-color: rgba(128, 128, 128, 0.03); border: 1px solid rgba(128, 128, 128, 0.2); padding: 18px; border-radius: 8px;">'.
                                                 $pendingAlert.
                                                 '<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">'.
                                                 '<div><strong style="font-size: 15px;">Quotation #'.e($quote->quote_number).'</strong> <span style="margin-left: 8px; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; background-color: '.$color.'; color: #fff; text-transform: uppercase;">'.$quoteStatus.'</span></div>'.
-                                                '<a href="'.e($quoteUrl).'" target="_blank" style="display: inline-flex; align-items: center; padding: 6px 14px; background-color: #2563eb; color: #fff; font-weight: 600; font-size: 12px; border-radius: 6px; text-decoration: none;">Open Financial Workflow &rarr;</a>'.
+                                                $editBtn.
                                                 '</div>'.
                                                 '<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; font-size: 13px;">'.
                                                 '<div><span style="color: gray;">Vendor Estimates ('.$vendorQuotesCount.' trades):</span><br><strong style="font-size: 15px;">₹'.$totalVendor.'</strong></div>'.
@@ -555,9 +563,13 @@ class MaintenanceRequestForm
                                         }),
                                 ]),
 
-                            // 🧾 Direct Repair Settlement (Visible when Direct)
+                            // 🧾 Direct Repair Settlement (Visible when Direct & authorized)
                             Section::make('Direct Repair Settlement')
-                                ->visible(fn (Get $get) => (bool) $get('is_direct_vendor'))
+                                ->visible(fn (Get $get) => (bool) $get('is_direct_vendor')
+                                    && (auth()->user()?->can('maintenance.sign_off')
+                                        || auth()->user()?->can('maintenance.fault.attribute')
+                                        || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])
+                                        || (bool) auth()->user()?->roles->isEmpty()))
                                 ->columns(2)
                                 ->schema([
                                     Placeholder::make('direct_settlement_notice')
@@ -608,7 +620,9 @@ class MaintenanceRequestForm
 
                                     Placeholder::make('quotation_status_badge')
                                         ->label('Quotation Status')
-                                        ->visible(fn (Get $get, $record) => $record && ! $get('is_direct_vendor'))
+                                        ->visible(fn (Get $get, $record) => $record
+                                            && ! $get('is_direct_vendor')
+                                            && (auth()->user()?->can('viewAny', \App\Domain\Maintenance\Models\MaintenanceClientQuote::class) ?? false))
                                         ->content(function ($record) {
                                             $quote = $record->currentClientQuote ?? $record->clientQuotes()->latest()->first();
                                             if (! $quote) {
@@ -639,6 +653,8 @@ class MaintenanceRequestForm
                                         ->preload()
                                         ->nullable()
                                         ->default(auth()->id())
+                                        ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
+                                        ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || auth()->user()?->roles->isEmpty()))
                                         ->helperText('Field staff responsible for coordinating and inspecting this ticket.'),
                                 ]),
 

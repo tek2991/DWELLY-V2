@@ -10,6 +10,11 @@ class PropertyStatsOverview extends BaseWidget
 {
     protected static ?int $sort = 1;
 
+    public static function canView(): bool
+    {
+        return \App\Filament\Resources\Properties\PropertyResource::canViewAny();
+    }
+
     protected function getStats(): array
     {
         $total = Property::count();

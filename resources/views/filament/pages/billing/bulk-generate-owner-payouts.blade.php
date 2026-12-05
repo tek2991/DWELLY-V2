@@ -562,6 +562,7 @@
             </div>
 
             <div style="display: flex; gap: 0.75rem;">
+                @if(auth()->user()?->can('payout.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
                 <button 
                     type="button" 
                     @click="confirmModalOpen = true"
@@ -572,6 +573,7 @@
                     </svg>
                     Disburse Selected ({{ $selectedSummary['count'] }} Payouts)
                 </button>
+                @endif
             </div>
         </div>
 

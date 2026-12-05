@@ -342,6 +342,7 @@
                             </span>
                         </div>
 
+                        @if(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
                         <button 
                             type="button" 
                             @click="confirmModalOpen = true" 
@@ -352,6 +353,7 @@
                             </svg>
                             <span>Generate Selected Demands ({{ $selectedSummary['count'] }})</span>
                         </button>
+                        @endif
                     </div>
                 </div>
 
@@ -665,6 +667,7 @@
             </div>
 
             <div style="display: flex; gap: 0.75rem;">
+                @if(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
                 <button 
                     type="button" 
                     @click="confirmModalOpen = true"
@@ -675,6 +678,7 @@
                     </svg>
                     Generate Selected ({{ $selectedSummary['count'] }} Demands)
                 </button>
+                @endif
             </div>
         </div>
 

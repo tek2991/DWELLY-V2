@@ -18,6 +18,8 @@ class InspectAudit extends Page
 
     public function mount(Audit $record): void
     {
+        abort_unless(auth()->user()?->can('inspect', $record) ?? false, 403);
+
         if (empty($record->inspector_id)) {
             \Filament\Notifications\Notification::make()
                 ->title('Inspector Required')
@@ -54,6 +56,7 @@ class InspectAudit extends Page
                 ->label('Edit Audit Details')
                 ->color('gray')
                 ->icon('heroicon-o-pencil-square')
+                ->visible(fn (): bool => auth()->user()?->can('update', $this->record) ?? false)
                 ->url(fn () => AuditResource::getUrl('edit', ['record' => $this->record])),
         ];
     }

@@ -14,6 +14,11 @@ class PendingTasksWidget extends BaseWidget
 {
     protected static ?int $sort = 6;
 
+    public static function canView(): bool
+    {
+        return TaskResource::canViewAny();
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -57,6 +62,7 @@ class PendingTasksWidget extends BaseWidget
                 Action::make('manage')
                     ->label('Manage')
                     ->icon('heroicon-m-pencil-square')
+                    ->visible(fn (Task $record): bool => TaskResource::canEdit($record))
                     ->url(fn (Task $record): string => TaskResource::getUrl('edit', ['record' => $record])),
             ])
             ->heading('Pending Works & Operational Tasks')

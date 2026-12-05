@@ -949,7 +949,18 @@ class TenancyAgreementForm
 
                                 Placeholder::make('annexure_i_account_number')
                                     ->label('Bank Account No')
-                                    ->content(fn ($record, Get $get) => static::getAnnexureIBankDetails($record, $get('property_id'))['account_number']),
+                                    ->content(function ($record, Get $get) {
+                                        $val = static::getAnnexureIBankDetails($record, $get('property_id'))['account_number'];
+                                        if (blank($val)) {
+                                            return $val;
+                                        }
+                                        $user = auth()->user();
+                                        if ($user?->can('property.bank.view_unmasked') || $user?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']) || (bool) $user?->roles->isEmpty()) {
+                                            return $val;
+                                        }
+
+                                        return str_repeat('•', max(0, strlen((string) $val) - 4)).substr((string) $val, -4);
+                                    }),
 
                                 Placeholder::make('annexure_i_account_type')
                                     ->label('Account Type')
@@ -957,7 +968,18 @@ class TenancyAgreementForm
 
                                 Placeholder::make('annexure_i_ifsc_code')
                                     ->label('IFSC Code')
-                                    ->content(fn ($record, Get $get) => static::getAnnexureIBankDetails($record, $get('property_id'))['ifsc_code']),
+                                    ->content(function ($record, Get $get) {
+                                        $val = static::getAnnexureIBankDetails($record, $get('property_id'))['ifsc_code'];
+                                        if (blank($val)) {
+                                            return $val;
+                                        }
+                                        $user = auth()->user();
+                                        if ($user?->can('property.bank.view_unmasked') || $user?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']) || (bool) $user?->roles->isEmpty()) {
+                                            return $val;
+                                        }
+
+                                        return substr((string) $val, 0, 4).str_repeat('•', max(0, strlen((string) $val) - 4));
+                                    }),
                             ])
                             ->columns(['default' => 1, 'sm' => 2, 'lg' => 3])
                             ->columnSpanFull(),

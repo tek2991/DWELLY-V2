@@ -204,6 +204,9 @@ class PartyForm
 
                 Section::make('Bank Details')
                     ->description('Bank account details for remittances and financial payouts.')
+                    ->visible(fn () => auth()->user()?->can('property.bank.view_unmasked')
+                        || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Accountant'])
+                        || (bool) auth()->user()?->roles->isEmpty())
                     ->headerActions([
                         Action::make('editBankDetails')
                             ->label('Edit Bank Details')
@@ -251,7 +254,8 @@ class PartyForm
                                     ->warning()
                                     ->send();
                             })
-                            ->visible(fn (Get $get) => ! $get('is_bank_editing_unlocked')),
+                            ->visible(fn (Get $get) => ! $get('is_bank_editing_unlocked')
+                                && (auth()->user()?->can('property.financials.manage') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())),
                     ])
                     ->disabled(fn (Get $get) => ! $get('is_bank_editing_unlocked'))
                     ->columns(2)
@@ -317,9 +321,13 @@ class PartyForm
                         Select::make('vendor_data.onboarding_status')
                             ->label('Vendor Onboarding Status')
                             ->options(VendorOnboardingStatus::class)
+                            ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
+                            ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
                             ->default('draft'),
                         Toggle::make('vendor_data.is_preferred')
                             ->label('Preferred Vendor')
+                            ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
+                            ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
                             ->default(false),
                         Textarea::make('vendor_data.verification_notes')
                             ->label('Verification Notes / Credentials')

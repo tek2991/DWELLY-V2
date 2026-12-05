@@ -221,7 +221,7 @@
 
             <!-- Right: Tab-Specific Primary Actions -->
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-                @if($activeTab === 'security_deposits')
+                @if($activeTab === 'security_deposits' && $this->canRecordDeposit())
                     <button 
                         type="button"
                         wire:click="mountAction('recordDepositReceipt')"
@@ -238,7 +238,7 @@
                         style="display: flex; align-items: center; gap: 0.375rem; background: #ffffff; color: #334155; border: 1px solid #cbd5e1; font-size: 0.75rem; font-weight: 600; padding: 0.4375rem 0.875rem; border-radius: 0.5rem; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.02); transition: background-color 0.15s ease;">
                         <span>Place Deposit</span>
                     </button>
-                @elseif($activeTab === 'maintenance_invoices' || $activeTab === 'rent_invoices')
+                @elseif(($activeTab === 'maintenance_invoices' || $activeTab === 'rent_invoices') && $this->canRecordReceipt())
                     <button 
                         type="button"
                         wire:click="mountAction('recordInvoicePayment')"
@@ -248,7 +248,7 @@
                         </svg>
                         <span>Record Payment</span>
                     </button>
-                @elseif($activeTab === 'vendor_payables')
+                @elseif($activeTab === 'vendor_payables' && $this->canPayBill())
                     <button 
                         type="button"
                         wire:click="mountAction('recordBillPayment')"
@@ -348,26 +348,32 @@
                                         <td style="padding: 0.75rem 1rem; text-align: right;">
                                             <div style="display: flex; align-items: center; justify-content: flex-end; gap: 0.375rem;">
                                                 @if(!$item['deposit_received'])
-                                                    <button 
-                                                        type="button" 
-                                                        wire:click="mountAction('recordDepositReceipt', { tenancy_agreement_id: '{{ $item['id'] }}', amount: {{ $item['security_deposit'] }} })"
-                                                        style="font-size: 0.6875rem; font-weight: 700; color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 0.25rem 0.5rem; border-radius: 0.375rem; cursor: pointer; transition: background-color 0.15s ease;">
-                                                        Receive
-                                                    </button>
+                                                    @if($this->canRecordDeposit())
+                                                        <button 
+                                                            type="button" 
+                                                            wire:click="mountAction('recordDepositReceipt', { tenancy_agreement_id: '{{ $item['id'] }}', amount: {{ $item['security_deposit'] }} })"
+                                                            style="font-size: 0.6875rem; font-weight: 700; color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 0.25rem 0.5rem; border-radius: 0.375rem; cursor: pointer; transition: background-color 0.15s ease;">
+                                                            Receive
+                                                        </button>
+                                                    @endif
                                                 @else
-                                                    <button 
-                                                        type="button" 
-                                                        wire:click="mountAction('recordDepositPlacement', { tenancy_agreement_id: '{{ $item['id'] }}' })"
-                                                        style="font-size: 0.6875rem; font-weight: 600; color: #d97706; background: #fffbeb; border: 1px solid #fde68a; padding: 0.25rem 0.5rem; border-radius: 0.375rem; cursor: pointer;">
-                                                        Place
-                                                    </button>
+                                                    @if($this->canRecordDeposit())
+                                                        <button 
+                                                            type="button" 
+                                                            wire:click="mountAction('recordDepositPlacement', { tenancy_agreement_id: '{{ $item['id'] }}' })"
+                                                            style="font-size: 0.6875rem; font-weight: 600; color: #d97706; background: #fffbeb; border: 1px solid #fde68a; padding: 0.25rem 0.5rem; border-radius: 0.375rem; cursor: pointer;">
+                                                            Place
+                                                        </button>
+                                                    @endif
 
-                                                    <button 
-                                                        type="button" 
-                                                        wire:click="mountAction('recordDepositSettlement', { tenancy_agreement_id: '{{ $item['id'] }}' })"
-                                                        style="font-size: 0.6875rem; font-weight: 600; color: #e11d48; background: #fff1f2; border: 1px solid #fecdd3; padding: 0.25rem 0.5rem; border-radius: 0.375rem; cursor: pointer;">
-                                                        Settle
-                                                    </button>
+                                                    @if($this->canSettleDeposit())
+                                                        <button 
+                                                            type="button" 
+                                                            wire:click="mountAction('recordDepositSettlement', { tenancy_agreement_id: '{{ $item['id'] }}' })"
+                                                            style="font-size: 0.6875rem; font-weight: 600; color: #e11d48; background: #fff1f2; border: 1px solid #fecdd3; padding: 0.25rem 0.5rem; border-radius: 0.375rem; cursor: pointer;">
+                                                            Settle
+                                                        </button>
+                                                    @endif
                                                 @endif
                                             </div>
                                         </td>
@@ -439,12 +445,14 @@
                                             </span>
                                         </td>
                                         <td style="padding: 0.75rem 1rem; text-align: right;">
-                                            <button 
-                                                type="button" 
-                                                wire:click="mountAction('recordInvoicePayment', { invoice_id: {{ $inv['id'] }}, amount: {{ $inv['balance_due'] }} })"
-                                                style="font-size: 0.6875rem; font-weight: 700; color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 0.25rem 0.625rem; border-radius: 0.375rem; cursor: pointer;">
-                                                Record Payment
-                                            </button>
+                                            @if($this->canRecordReceipt())
+                                                <button 
+                                                    type="button" 
+                                                    wire:click="mountAction('recordInvoicePayment', { invoice_id: {{ $inv['id'] }}, amount: {{ $inv['balance_due'] }} })"
+                                                    style="font-size: 0.6875rem; font-weight: 700; color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 0.25rem 0.625rem; border-radius: 0.375rem; cursor: pointer;">
+                                                    Record Payment
+                                                </button>
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach
@@ -518,12 +526,14 @@
                                             @endif
                                         </td>
                                         <td style="padding: 0.75rem 1rem; text-align: right;">
-                                            <button 
-                                                type="button" 
-                                                wire:click="mountAction('recordInvoicePayment', { invoice_id: {{ $inv['id'] }}, amount: {{ $inv['balance_due'] }} })"
-                                                style="font-size: 0.6875rem; font-weight: 700; color: #4f46e5; background: #eef2ff; border: 1px solid #c7d2fe; padding: 0.25rem 0.625rem; border-radius: 0.375rem; cursor: pointer;">
-                                                Collect Rent
-                                            </button>
+                                            @if($this->canRecordReceipt())
+                                                <button 
+                                                    type="button" 
+                                                    wire:click="mountAction('recordInvoicePayment', { invoice_id: {{ $inv['id'] }}, amount: {{ $inv['balance_due'] }} })"
+                                                    style="font-size: 0.6875rem; font-weight: 700; color: #4f46e5; background: #eef2ff; border: 1px solid #c7d2fe; padding: 0.25rem 0.625rem; border-radius: 0.375rem; cursor: pointer;">
+                                                    Collect Rent
+                                                </button>
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach
@@ -587,12 +597,14 @@
                                             </span>
                                         </td>
                                         <td style="padding: 0.75rem 1rem; text-align: right;">
-                                            <button 
-                                                type="button" 
-                                                wire:click="mountAction('recordBillPayment', { bill_id: {{ $bill['id'] }}, amount: {{ $bill['balance_due'] }} })"
-                                                style="font-size: 0.6875rem; font-weight: 700; color: #7c3aed; background: #faf5ff; border: 1px solid #e9d5ff; padding: 0.25rem 0.625rem; border-radius: 0.375rem; cursor: pointer;">
-                                                Settle Bill
-                                            </button>
+                                            @if($this->canPayBill())
+                                                <button 
+                                                    type="button" 
+                                                    wire:click="mountAction('recordBillPayment', { bill_id: {{ $bill['id'] }}, amount: {{ $bill['balance_due'] }} })"
+                                                    style="font-size: 0.6875rem; font-weight: 700; color: #7c3aed; background: #faf5ff; border: 1px solid #e9d5ff; padding: 0.25rem 0.625rem; border-radius: 0.375rem; cursor: pointer;">
+                                                    Settle Bill
+                                                </button>
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach

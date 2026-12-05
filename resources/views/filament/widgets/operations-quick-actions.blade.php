@@ -7,6 +7,7 @@
     </x-slot>
 
     <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+        @if(\App\Filament\Resources\Operations\MOUResource::canCreate())
         <x-filament::button
             tag="a"
             href="{{ \App\Filament\Resources\Operations\MOUResource::getUrl('create') }}"
@@ -15,7 +16,9 @@
         >
             Create MOU
         </x-filament::button>
+        @endif
 
+        @if(\App\Filament\Resources\Operations\MaintenanceRequestResource::canCreate())
         <x-filament::button
             tag="a"
             href="{{ \App\Filament\Resources\Operations\MaintenanceRequestResource::getUrl('create') }}"
@@ -24,7 +27,9 @@
         >
             Create Maintenance Request
         </x-filament::button>
+        @endif
 
+        @if(\App\Filament\Resources\Parties\PartyResource::canCreate())
         <x-filament::button
             tag="a"
             href="{{ \App\Filament\Resources\Parties\PartyResource::getUrl('create') }}"
@@ -33,5 +38,6 @@
         >
             Create Party
         </x-filament::button>
+        @endif
     </div>
 </x-filament::section>

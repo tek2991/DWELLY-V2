@@ -14,6 +14,11 @@ class RecentOpportunities extends BaseWidget
     
     protected int | string | array $columnSpan = 'full';
 
+    public static function canView(): bool
+    {
+        return \App\Filament\Resources\Operations\OpportunityResource::canViewAny();
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -42,6 +47,7 @@ class RecentOpportunities extends BaseWidget
                 \Filament\Actions\Action::make('open')
                     ->label('View')
                     ->icon('heroicon-m-arrow-top-right-on-square')
+                    ->visible(fn (Opportunity $record): bool => \App\Filament\Resources\Operations\OpportunityResource::canView($record))
                     ->url(fn (Opportunity $record): string => \App\Filament\Resources\Operations\OpportunityResource::getUrl('view', ['record' => $record])),
             ])
             ->heading('Opportunities Requiring Attention');

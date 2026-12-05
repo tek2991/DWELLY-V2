@@ -20,6 +20,11 @@ class TenancyAgreementsRelationManager extends RelationManager
 
     protected static string|\BackedEnum|null $icon = 'heroicon-o-document-text';
 
+    public static function canViewForRecord(\Illuminate\Database\Eloquent\Model $ownerRecord, string $pageClass): bool
+    {
+        return TenancyAgreementResource::canViewAny();
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -32,7 +37,7 @@ class TenancyAgreementsRelationManager extends RelationManager
                     ->weight('bold')
                     ->color('primary')
                     ->description(fn (TenancyAgreement $record) => $record->is_renewal ? 'Renewal' : 'Fresh Lease')
-                    ->url(fn ($record) => TenancyAgreementResource::getUrl('edit', ['record' => $record->id])),
+                    ->url(fn ($record) => TenancyAgreementResource::canEdit($record) ? TenancyAgreementResource::getUrl('edit', ['record' => $record->id]) : null),
 
                 TextColumn::make('primaryTenant.party.display_name')
                     ->label('Tenant Name')
@@ -85,7 +90,7 @@ class TenancyAgreementsRelationManager extends RelationManager
                     ->label('Manage Agreement')
                     ->icon('heroicon-o-pencil-square')
                     ->color('primary')
-                    ->url(fn ($record) => TenancyAgreementResource::getUrl('edit', ['record' => $record->id])),
+                    ->url(fn ($record) => TenancyAgreementResource::canEdit($record) ? TenancyAgreementResource::getUrl('edit', ['record' => $record->id]) : null),
 
                 Action::make('renewAgreement')
                     ->label('Renew')

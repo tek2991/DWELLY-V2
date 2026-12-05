@@ -87,6 +87,7 @@ class MaintenanceRequestsTable
                 TextColumn::make('total_client_cost')
                     ->label('Quoted (₹)')
                     ->money('INR')
+                    ->visible(fn (): bool => auth()->user()?->can('viewAny', \App\Domain\Maintenance\Models\MaintenanceClientQuote::class) ?? false)
                     ->state(fn ($record) => $record->total_client_cost > 0 ? $record->total_client_cost : $record->quotation_amount)
                     ->sortable(),
 

@@ -99,6 +99,8 @@ class InspectionQueue extends Page implements HasTable
                     })
                     ->icon('heroicon-o-clipboard-document-check')
                     ->color(fn (Audit $record) => $record->status === AuditStatus::PARTIALLY_APPROVED ? 'warning' : 'primary')
+                    ->visible(fn (Audit $record): bool => auth()->user()?->can('inspect', $record) ?? false)
+                    ->authorize(fn (Audit $record): bool => auth()->user()?->can('inspect', $record) ?? false)
                     ->action(function (Audit $record) {
                         if (! $record->inspector_id) {
                             $record->update(['inspector_id' => auth()->id()]);

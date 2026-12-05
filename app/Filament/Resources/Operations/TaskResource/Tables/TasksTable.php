@@ -158,6 +158,8 @@ class TasksTable
                     ->label('Assign')
                     ->icon('heroicon-m-user-plus')
                     ->color('info')
+                    ->visible(fn (): bool => auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty())
+                    ->authorize(fn (): bool => auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty())
                     ->form([
                         Select::make('assigned_to_id')
                             ->label('Assign to Staff Member')
@@ -178,7 +180,9 @@ class TasksTable
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->visible(fn (): bool => \App\Filament\Resources\Operations\TaskResource::canDeleteAny())
+                        ->authorize(fn (): bool => \App\Filament\Resources\Operations\TaskResource::canDeleteAny()),
                 ]),
             ]);
     }

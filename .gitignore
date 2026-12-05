@@ -37,3 +37,4 @@ Thumbs.db
 # Seeder raw data & property media assets
 /database/seeders/data/properties/
 /database/seeders/data/*_data.csv
+/database/seeders/data/data.zip

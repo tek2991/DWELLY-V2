@@ -15,6 +15,11 @@ class OnboardingPropertiesWidget extends BaseWidget
 {
     protected static ?int $sort = 6;
 
+    public static function canView(): bool
+    {
+        return PropertyResource::canViewAny();
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -99,6 +104,7 @@ class OnboardingPropertiesWidget extends BaseWidget
                     ->label('Checklist')
                     ->icon('heroicon-m-clipboard-document-check')
                     ->color('primary')
+                    ->visible(fn (Property $record): bool => PropertyResource::canEdit($record))
                     ->url(fn (Property $record): string => PropertyResource::getUrl('onboarding', ['record' => $record])),
             ])
             ->heading('Properties in Onboarding Pipeline')

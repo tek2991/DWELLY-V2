@@ -943,6 +943,7 @@ class PropertyFinancials extends Page implements HasForms
 
                         Tabs\Tab::make('KYC & Documents')
                             ->icon('heroicon-o-identification')
+                            ->visible(fn (): bool => auth()->user()?->can('mou.view') || auth()->user()?->can('mou.verify') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Supply Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
                             ->schema([
                                 Livewire::make(
                                     AdditionalDocumentsRelationManager::class,
@@ -952,6 +953,7 @@ class PropertyFinancials extends Page implements HasForms
 
                         Tabs\Tab::make('MOU & History')
                             ->icon('heroicon-o-document-duplicate')
+                            ->visible(fn (): bool => auth()->user()?->can('mou.view') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Supply Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
                             ->schema([
                                 Livewire::make(
                                     MappedDocumentsRelationManager::class,
@@ -961,6 +963,7 @@ class PropertyFinancials extends Page implements HasForms
 
                         Tabs\Tab::make('Tenancy Agreements')
                             ->icon('heroicon-o-document-text')
+                            ->visible(fn (): bool => \App\Filament\Resources\TenancyAgreements\TenancyAgreementResource::canViewAny())
                             ->schema([
                                 Livewire::make(
                                     TenancyAgreementsRelationManager::class,
@@ -970,6 +973,7 @@ class PropertyFinancials extends Page implements HasForms
 
                         Tabs\Tab::make('Invoices, Bills & Receipts')
                             ->icon('heroicon-o-banknotes')
+                            ->visible(fn (): bool => auth()->user()?->can('billing.viewAny') || auth()->user()?->can('billing.bill.viewAny') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
                             ->schema([
                                 View::make('filament.properties.financial-summary-cards')
                                     ->viewData(fn() => [

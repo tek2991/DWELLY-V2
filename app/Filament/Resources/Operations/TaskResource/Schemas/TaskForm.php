@@ -177,12 +177,16 @@ class TaskForm
                         Select::make('priority')
                             ->label('Priority')
                             ->options(TaskPriority::class)
+                            ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
+                            ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
                             ->required()
                             ->default(TaskPriority::MEDIUM->value),
 
                         Select::make('assigned_to_id')
                             ->label('Assigned To (Staff / Exec)')
                             ->relationship('assignedTo', 'name')
+                            ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
+                            ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
                             ->searchable()
                             ->preload(),
 

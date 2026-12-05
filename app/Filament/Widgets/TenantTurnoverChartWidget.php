@@ -17,6 +17,12 @@ class TenantTurnoverChartWidget extends ChartWidget
 
     public ?string $filter = '6';
 
+    public static function canView(): bool
+    {
+        return \App\Filament\Resources\TenancyAgreements\TenancyAgreementResource::canViewAny()
+            || \App\Filament\Resources\Operations\TenantDeboardingResource::canViewAny();
+    }
+
     protected function getFilters(): ?array
     {
         return [

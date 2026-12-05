@@ -78,6 +78,10 @@ class TenantDeboardingsTable
                 TextColumn::make('net_deposit_refund')
                     ->label('Net Refund')
                     ->money('INR')
+                    ->visible(fn (): bool => auth()->user()?->can('deboarding.settlement.draft')
+                        || auth()->user()?->can('deboarding.settlement.approve')
+                        || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])
+                        || (bool) auth()->user()?->roles->isEmpty())
                     ->sortable()
                     ->weight('bold')
                     ->color(fn (TenantDeboarding $record) => (float) $record->net_deposit_refund > 0 ? 'success' : 'gray'),

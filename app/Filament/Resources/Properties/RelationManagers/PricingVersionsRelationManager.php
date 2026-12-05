@@ -29,6 +29,38 @@ class PricingVersionsRelationManager extends RelationManager
         return PropertyFinancials::canAccess(['record' => $ownerRecord->id]);
     }
 
+    protected function canManageFinancials(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        return $user->can('property.financials.manage')
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant'])
+            || $user->roles->isEmpty();
+    }
+
+    public function canCreate(): bool
+    {
+        return $this->canManageFinancials();
+    }
+
+    public function canEdit(Model $record): bool
+    {
+        return $this->canManageFinancials();
+    }
+
+    public function canDelete(Model $record): bool
+    {
+        return $this->canManageFinancials();
+    }
+
+    public function canDeleteAny(): bool
+    {
+        return $this->canManageFinancials();
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema

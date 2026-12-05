@@ -113,6 +113,55 @@ class FinancialOperationsHub extends Page
             || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Operations Manager']);
     }
 
+    public function canRecordDeposit(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        return $user->can('billing.deposit.record')
+            || $user->hasAnyRole(['Business Owner', 'Accountant'])
+            || $user->roles->isEmpty();
+    }
+
+    public function canSettleDeposit(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        return $user->can('deboarding.refund.disburse')
+            || $user->can('billing.deposit.record')
+            || $user->hasAnyRole(['Business Owner', 'Accountant'])
+            || $user->roles->isEmpty();
+    }
+
+    public function canRecordReceipt(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        return $user->can('billing.receipt.record')
+            || $user->hasAnyRole(['Business Owner', 'Accountant'])
+            || $user->roles->isEmpty();
+    }
+
+    public function canPayBill(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        return $user->can('billing.bill.pay')
+            || $user->hasAnyRole(['Business Owner', 'Accountant'])
+            || $user->roles->isEmpty();
+    }
+
     public function setTab(string $tab): void
     {
         $this->activeTab = $tab;
@@ -490,6 +539,8 @@ class FinancialOperationsHub extends Page
             ->label('Record Deposit Receipt')
             ->icon('heroicon-o-arrow-down-left')
             ->color('success')
+            ->visible(fn (): bool => $this->canRecordDeposit())
+            ->authorize(fn (): bool => $this->canRecordDeposit())
             ->modalHeading('Record Tenant Security Deposit Receipt')
             ->modalWidth(Width::Large)
             ->modalDescription('Post double-entry transaction (DR Bank Account, CR Tenant Deposit Liability).')
@@ -540,6 +591,7 @@ class FinancialOperationsHub extends Page
                     ->placeholder('e.g. UTR-DEP-12345'),
             ])
             ->action(function (array $data, SecurityDepositService $service) {
+                abort_unless($this->canRecordDeposit(), 403, 'Unauthorized to record deposit receipts.');
                 $agreement = TenancyAgreement::findOrFail($data['tenancy_agreement_id']);
                 $bankAccount = Account::find($data['bank_account_id']);
 
@@ -565,6 +617,8 @@ class FinancialOperationsHub extends Page
             ->label('Place Security Deposit')
             ->icon('heroicon-o-building-library')
             ->color('warning')
+            ->visible(fn (): bool => $this->canRecordDeposit())
+            ->authorize(fn (): bool => $this->canRecordDeposit())
             ->modalHeading('Place Deposit: Owner Transfer vs FD Escrow')
             ->modalWidth(Width::Large)
             ->modalDescription('Transfer security deposit to Property Owner and/or place into Fixed Deposit Escrow.')
@@ -614,6 +668,7 @@ class FinancialOperationsHub extends Page
                     ->placeholder('e.g. FD-REF-9988'),
             ])
             ->action(function (array $data, SecurityDepositService $service) {
+                abort_unless($this->canRecordDeposit(), 403, 'Unauthorized to record deposit placement.');
                 $agreement = TenancyAgreement::findOrFail($data['tenancy_agreement_id']);
                 $bankAccount = Account::find($data['bank_account_id']);
 
@@ -640,6 +695,8 @@ class FinancialOperationsHub extends Page
             ->label('Process Move-Out Settlement')
             ->icon('heroicon-o-check-badge')
             ->color('danger')
+            ->visible(fn (): bool => $this->canSettleDeposit())
+            ->authorize(fn (): bool => $this->canSettleDeposit())
             ->modalHeading('Process Move-Out Deposit Settlement & Refunds')
             ->modalWidth(Width::Large)
             ->modalDescription('Apply repair/damage deductions and refund remaining security deposit to tenant.')
@@ -684,6 +741,7 @@ class FinancialOperationsHub extends Page
                     ->required(),
             ])
             ->action(function (array $data, SecurityDepositService $service) {
+                abort_unless($this->canSettleDeposit(), 403, 'Unauthorized to process deposit settlement.');
                 $agreement = TenancyAgreement::findOrFail($data['tenancy_agreement_id']);
                 $contractor = ! empty($data['contractor_party_id']) ? Party::find($data['contractor_party_id']) : null;
 
@@ -710,6 +768,8 @@ class FinancialOperationsHub extends Page
             ->label('Record Invoice Payment')
             ->icon('heroicon-o-banknotes')
             ->color('success')
+            ->visible(fn (): bool => $this->canRecordReceipt())
+            ->authorize(fn (): bool => $this->canRecordReceipt())
             ->modalHeading('Record Payment against Invoice')
             ->modalWidth(Width::Large)
             ->fillForm(fn (array $arguments) => $arguments)
@@ -757,6 +817,7 @@ class FinancialOperationsHub extends Page
                     ->label('Payment Remarks'),
             ])
             ->action(function (array $data, RentBillingService $service) {
+                abort_unless($this->canRecordReceipt(), 403, 'Unauthorized to record invoice payments.');
                 $invoice = Invoice::findOrFail($data['invoice_id']);
 
                 $service->recordPayment(
@@ -782,6 +843,8 @@ class FinancialOperationsHub extends Page
             ->label('Record Vendor Bill Payment')
             ->icon('heroicon-o-currency-rupee')
             ->color('primary')
+            ->visible(fn (): bool => $this->canPayBill())
+            ->authorize(fn (): bool => $this->canPayBill())
             ->modalHeading('Record Payment against Vendor Bill')
             ->modalWidth(Width::Large)
             ->fillForm(fn (array $arguments) => $arguments)
@@ -826,6 +889,7 @@ class FinancialOperationsHub extends Page
                     ->placeholder('e.g. UTR-BILL-1234'),
             ])
             ->action(function (array $data, BillService $billService) {
+                abort_unless($this->canPayBill(), 403, 'Unauthorized to record vendor bill payments.');
                 $bill = Bill::findOrFail($data['bill_id']);
 
                 $billService->recordPayment($bill, [

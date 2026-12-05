@@ -11,6 +11,11 @@ class OpportunityStatsOverview extends BaseWidget
 {
     protected static ?int $sort = 2;
 
+    public static function canView(): bool
+    {
+        return \App\Filament\Resources\Operations\OpportunityResource::canViewAny();
+    }
+
     protected function getStats(): array
     {
         $total = Opportunity::count();

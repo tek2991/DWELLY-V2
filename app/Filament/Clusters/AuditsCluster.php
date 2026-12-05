@@ -15,4 +15,20 @@ class AuditsCluster extends Cluster
     protected static ?int $navigationSort = 4;
 
     protected static ?string $slug = 'audits';
+
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->roles->isEmpty()) {
+            return true;
+        }
+
+        return $user->can('audit.access')
+            || $user->can('audit.viewAny')
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Operations Executive']);
+    }
 }
