@@ -24,9 +24,6 @@ class GeographicCluster extends Cluster
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('admin.geographic.viewAny')
             || $user->hasAnyRole([RoleName::BUSINESS_OWNER, RoleName::CITY_MANAGER]);

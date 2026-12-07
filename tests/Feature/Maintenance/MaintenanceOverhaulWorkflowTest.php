@@ -4,7 +4,7 @@ namespace Tests\Feature\Maintenance;
 
 use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Enums\AuditType;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Maintenance\Models\MaintenanceClientQuote;
@@ -111,8 +111,8 @@ class MaintenanceOverhaulWorkflowTest extends TestCase
             'assigned_inspector_id' => $this->inspector->id,
             'title' => 'Door Handle Broken',
             'description' => 'Bedroom door lock mechanism is jammed',
-            'priority' => MaintenancePriority::MEDIUM,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::MEDIUM,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::TENANT,
             'is_direct_vendor' => true, // Direct execution
         ]);
@@ -184,8 +184,8 @@ class MaintenanceOverhaulWorkflowTest extends TestCase
             'assigned_inspector_id' => $this->inspector->id,
             'title' => 'Living Room Wall Crack & Repaint',
             'description' => 'Plaster cracked due to seepage. Needs plaster patching and waterproof painting.',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false, // Dwelly Coordinated
         ]);
@@ -213,7 +213,7 @@ class MaintenanceOverhaulWorkflowTest extends TestCase
         $request->refresh();
         $this->assertCount(2, $request->vendorQuotes);
         $this->assertEquals(8000.00, $request->total_vendor_cost);
-        $this->assertEquals(MaintenanceStatus::VENDOR_ASSIGNED, $request->status);
+        $this->assertEquals(MaintenanceStatus::VENDOR_QUOTES_COLLECTION, $request->status);
 
         // 5. Dwelly prepares formal Client Quotation (with markup/supervision fee)
         $clientQuote = $quotationService->createOrUpdateClientQuote($request, [
@@ -255,8 +255,8 @@ class MaintenanceOverhaulWorkflowTest extends TestCase
             'owner_id' => $this->ownerParty->id,
             'assigned_inspector_id' => $this->inspector->id,
             'title' => 'Geyser Replacement',
-            'priority' => MaintenancePriority::MEDIUM,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::MEDIUM,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -291,8 +291,8 @@ class MaintenanceOverhaulWorkflowTest extends TestCase
             'owner_id' => $this->ownerParty->id,
             'assigned_inspector_id' => $this->inspector->id,
             'title' => 'AC Servicing & Gas Refill',
-            'priority' => MaintenancePriority::MEDIUM,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::MEDIUM,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -334,7 +334,7 @@ class MaintenanceOverhaulWorkflowTest extends TestCase
             'tenant_id' => $this->tenantParty->id,
             'assigned_inspector_id' => $this->inspector->id,
             'title' => 'Bathroom Remodel & Geyser Wiring',
-            'priority' => MaintenancePriority::HIGH,
+            'severity' => MaintenanceSeverity::HIGH,
             'status' => MaintenanceStatus::WORK_COMPLETED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
@@ -393,8 +393,8 @@ class MaintenanceOverhaulWorkflowTest extends TestCase
             'owner_party_id' => $this->ownerParty->id,
             'title' => 'Structural Balcony Sealing',
             'description' => 'Balcony waterproofing and painting',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
             'assigned_inspector_id' => $this->inspector->id,
@@ -448,8 +448,8 @@ class MaintenanceOverhaulWorkflowTest extends TestCase
             'owner_party_id' => $this->ownerParty->id,
             'title' => 'Terrace Leakage',
             'description' => 'Waterproofing repair required',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -600,7 +600,7 @@ class MaintenanceOverhaulWorkflowTest extends TestCase
             'owner_id' => $this->ownerParty->id,
             'tenant_id' => $this->tenantParty->id,
             'title' => 'Electrical Short Circuit',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'total_cost' => 5000.00,
         ]);
@@ -647,7 +647,7 @@ class MaintenanceOverhaulWorkflowTest extends TestCase
             'owner_id' => $this->ownerParty->id,
             'tenant_id' => $this->tenantParty->id,
             'title' => 'Roof Leak Fix',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::SPLIT,
         ]);
 
@@ -732,7 +732,7 @@ class MaintenanceOverhaulWorkflowTest extends TestCase
             'property_id' => $this->property->id,
             'owner_id' => $this->ownerParty->id,
             'title' => 'Electrical Switchboard Sparking',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 

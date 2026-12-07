@@ -46,21 +46,7 @@
         <!-- Tab Navigation Bar -->
         <div style="background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 0.3125rem; display: flex; gap: 0.3125rem; overflow-x: auto;">
             
-            <!-- Tab 1: Portfolio Pipeline -->
-            @if(\App\Filament\Resources\Properties\PropertyResource::canViewAny() || \App\Filament\Resources\Operations\OpportunityResource::canViewAny())
-            <button 
-                type="button"
-                wire:click="setTab('pipeline')"
-                style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'pipeline' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
-                <x-filament::icon icon="heroicon-m-building-office-2" style="width: 1.125rem; height: 1.125rem; color: {{ $activeTab === 'pipeline' ? '#0284c7' : '#94a3b8' }};" />
-                <span>Portfolio & Pipeline</span>
-                <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.1rem 0.4375rem; border-radius: 9999px; {{ $activeTab === 'pipeline' ? 'background: #e0f2fe; color: #0284c7;' : 'background: #e2e8f0; color: #64748b;' }}">
-                    {{ $tabCounts['pipeline'] }}
-                </span>
-            </button>
-            @endif
-
-            <!-- Tab 2: Maintenance & Works -->
+            <!-- Tab 1: Maintenance & Works -->
             @if(\App\Filament\Resources\Operations\MaintenanceRequestResource::canViewAny() || \App\Filament\Resources\Operations\TaskResource::canViewAny())
             <button 
                 type="button"
@@ -102,7 +88,7 @@
             </button>
             @endif
 
-            <!-- Tab 5: Renewals & Expirations -->
+            <!-- Tab 4: Renewals & Expirations -->
             @if(\App\Filament\Resources\TenancyAgreements\TenancyAgreementResource::canViewAny())
             <button 
                 type="button"
@@ -112,6 +98,20 @@
                 <span>Renewals & Expirations</span>
                 <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.1rem 0.4375rem; border-radius: 9999px; {{ $activeTab === 'renewals' ? 'background: #ede9fe; color: #7c3aed;' : 'background: #e2e8f0; color: #64748b;' }}">
                     {{ $tabCounts['renewals'] }}
+                </span>
+            </button>
+            @endif
+
+            <!-- Tab 5: Portfolio & Pipeline -->
+            @if(\App\Filament\Resources\Properties\PropertyResource::canViewAny() || \App\Filament\Resources\Operations\OpportunityResource::canViewAny())
+            <button 
+                type="button"
+                wire:click="setTab('pipeline')"
+                style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'pipeline' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
+                <x-filament::icon icon="heroicon-m-building-office-2" style="width: 1.125rem; height: 1.125rem; color: {{ $activeTab === 'pipeline' ? '#0284c7' : '#94a3b8' }};" />
+                <span>Portfolio & Pipeline</span>
+                <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.1rem 0.4375rem; border-radius: 9999px; {{ $activeTab === 'pipeline' ? 'background: #e0f2fe; color: #0284c7;' : 'background: #e2e8f0; color: #64748b;' }}">
+                    {{ $tabCounts['pipeline'] }}
                 </span>
             </button>
             @endif
@@ -381,30 +381,40 @@
                 $maint = $this->getMaintenanceData();
             @endphp
 
-            <!-- Priority Matrix -->
+            @if(($maint['pending_intakes_count'] ?? 0) > 0 && \App\Filament\Resources\Operations\MaintenanceIntakeResource::canViewAny())
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem; border-radius: 0.75rem; background: #fffbeb; border: 1px solid #fde68a;">
+                    <div style="display: flex; align-items: center; gap: 0.625rem; font-size: 0.8125rem; color: #92400e;">
+                        <x-filament::icon icon="heroicon-m-clipboard-document-list" style="width: 1.25rem; height: 1.25rem; color: #d97706;" />
+                        <span><strong>{{ $maint['pending_intakes_count'] }}</strong> field issue report(s) pending manager triage and conversion.</span>
+                    </div>
+                    <a href="{{ \App\Filament\Resources\Operations\MaintenanceIntakeResource::getUrl('index') }}" style="font-size: 0.75rem; font-weight: 700; color: #b45309; text-decoration: none; white-space: nowrap;">Review Intake Queue &rarr;</a>
+                </div>
+            @endif
+
+            <!-- Days Grouping Cards -->
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.875rem;">
                 <div style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 0.75rem; padding: 1rem 1.25rem;">
-                    <div style="font-size: 0.6875rem; font-weight: 700; color: #be123c; text-transform: uppercase;">P1 Emergency</div>
-                    <div style="font-size: 1.625rem; font-weight: 800; color: #9f1239; margin-top: 0.25rem;">{{ $maint['p1_emergency'] }}</div>
-                    <div style="font-size: 0.75rem; color: #e11d48; margin-top: 0.25rem;">Immediate response</div>
+                    <div style="font-size: 0.6875rem; font-weight: 700; color: #be123c; text-transform: uppercase;">Overdue</div>
+                    <div style="font-size: 1.625rem; font-weight: 800; color: #9f1239; margin-top: 0.25rem;">{{ $maint['overdue_count'] }}</div>
+                    <div style="font-size: 0.75rem; color: #e11d48; margin-top: 0.25rem;">Past recommended days</div>
                 </div>
 
                 <div style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 0.75rem; padding: 1rem 1.25rem;">
-                    <div style="font-size: 0.6875rem; font-weight: 700; color: #c2410c; text-transform: uppercase;">P2 High Priority</div>
-                    <div style="font-size: 1.625rem; font-weight: 800; color: #9a3412; margin-top: 0.25rem;">{{ $maint['p2_high'] }}</div>
-                    <div style="font-size: 0.75rem; color: #ea580c; margin-top: 0.25rem;">Within 24 hours</div>
+                    <div style="font-size: 0.6875rem; font-weight: 700; color: #c2410c; text-transform: uppercase;">Due Soon (0–2 Days)</div>
+                    <div style="font-size: 1.625rem; font-weight: 800; color: #9a3412; margin-top: 0.25rem;">{{ $maint['due_soon_count'] }}</div>
+                    <div style="font-size: 0.75rem; color: #ea580c; margin-top: 0.25rem;">Due today or within 2 days</div>
                 </div>
 
                 <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 0.75rem; padding: 1rem 1.25rem;">
-                    <div style="font-size: 0.6875rem; font-weight: 700; color: #1d4ed8; text-transform: uppercase;">P3 Medium Priority</div>
-                    <div style="font-size: 1.625rem; font-weight: 800; color: #1e40af; margin-top: 0.25rem;">{{ $maint['p3_medium'] }}</div>
-                    <div style="font-size: 0.75rem; color: #2563eb; margin-top: 0.25rem;">Within 48 hours</div>
+                    <div style="font-size: 0.6875rem; font-weight: 700; color: #1d4ed8; text-transform: uppercase;">This Week (3–7 Days)</div>
+                    <div style="font-size: 1.625rem; font-weight: 800; color: #1e40af; margin-top: 0.25rem;">{{ $maint['this_week_count'] }}</div>
+                    <div style="font-size: 0.75rem; color: #2563eb; margin-top: 0.25rem;">3 to 7 days remaining</div>
                 </div>
 
                 <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem 1.25rem;">
-                    <div style="font-size: 0.6875rem; font-weight: 700; color: #475569; text-transform: uppercase;">P4 Routine</div>
-                    <div style="font-size: 1.625rem; font-weight: 800; color: #0f172a; margin-top: 0.25rem;">{{ $maint['p4_low'] }}</div>
-                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">Scheduled work</div>
+                    <div style="font-size: 0.6875rem; font-weight: 700; color: #475569; text-transform: uppercase;">7+ Days / Unscheduled</div>
+                    <div style="font-size: 1.625rem; font-weight: 800; color: #0f172a; margin-top: 0.25rem;">{{ $maint['later_or_unset_count'] }}</div>
+                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">More than 7 days or no target</div>
                 </div>
             </div>
 
@@ -424,22 +434,41 @@
                                 <th style="padding: 0.625rem 0.5rem;">Ticket #</th>
                                 <th style="padding: 0.625rem 0.5rem;">Issue Title</th>
                                 <th style="padding: 0.625rem 0.5rem;">Property</th>
-                                <th style="padding: 0.625rem 0.5rem;">Priority</th>
+                                <th style="padding: 0.625rem 0.5rem;">Severity</th>
+                                <th style="padding: 0.625rem 0.5rem;">Days Left / Overdue</th>
+                                <th style="padding: 0.625rem 0.5rem;">Assigned To</th>
                                 <th style="padding: 0.625rem 0.5rem;">Status</th>
                                 <th style="padding: 0.625rem 0.5rem; text-align: right;">Action</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse ($maint['tickets'] as $ticket)
+                                @php
+                                    $daysRemaining = $ticket->getDaysRemaining();
+                                    $daysBadgeStyle = $daysRemaining === null
+                                        ? 'background: #f1f5f9; color: #64748b;'
+                                        : ($daysRemaining < 0
+                                            ? 'background: #fee2e2; color: #dc2626;'
+                                            : ($daysRemaining <= 1
+                                                ? 'background: #ffedd5; color: #ea580c;'
+                                                : 'background: #dcfce7; color: #16a34a;'));
+                                    $severityVal = $ticket->severity?->value ?? (string) $ticket->severity;
+                                @endphp
                                 <tr style="border-bottom: 1px solid #f1f5f9;">
                                     <td style="padding: 0.625rem 0.5rem; font-weight: 700; color: #0f172a;">{{ $ticket->ticket_number }}</td>
                                     <td style="padding: 0.625rem 0.5rem; font-weight: 600; color: #1e293b;">{{ $ticket->title }}</td>
                                     <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $ticket->property?->building_name ?? 'N/A' }}</td>
                                     <td style="padding: 0.625rem 0.5rem;">
-                                        <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 9999px; {{ $ticket->priority->value === 'emergency' ? 'background: #fee2e2; color: #dc2626;' : ($ticket->priority->value === 'high' ? 'background: #ffedd5; color: #ea580c;' : 'background: #f1f5f9; color: #475569;') }}">
-                                            {{ strtoupper($ticket->priority->value) }}
+                                        <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 9999px; {{ $severityVal === 'emergency' ? 'background: #fee2e2; color: #dc2626;' : ($severityVal === 'high' ? 'background: #ffedd5; color: #ea580c;' : 'background: #f1f5f9; color: #475569;') }}">
+                                            {{ strtoupper($severityVal ?: 'MEDIUM') }}
                                         </span>
                                     </td>
+                                    <td style="padding: 0.625rem 0.5rem;">
+                                        <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 9999px; {{ $daysBadgeStyle }}">
+                                            {{ $ticket->getDaysRemainingLabel() }}
+                                        </span>
+                                    </td>
+                                    <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $ticket->assignedInspector?->name ?? 'Unassigned' }}</td>
                                     <td style="padding: 0.625rem 0.5rem;">
                                         <span style="font-size: 0.6875rem; font-weight: 600; color: #0284c7; background: #e0f2fe; padding: 0.125rem 0.5rem; border-radius: 9999px;">
                                             {{ $ticket->status->getLabel() }}
@@ -451,13 +480,81 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" style="padding: 1.5rem; text-align: center; color: #64748b;">No active maintenance tickets found.</td>
+                                    <td colspan="8" style="padding: 1.5rem; text-align: center; color: #64748b;">No active maintenance tickets found.</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
             </x-filament::section>
+
+            @if(\App\Filament\Resources\Operations\MaintenanceIntakeResource::canViewAny())
+                <!-- Pending Issue Reports (Intake Queue) -->
+                <x-filament::section>
+                    <x-slot name="heading">
+                        <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 0.75rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span style="font-weight: 700; font-size: 0.9375rem;">Pending Issue Reports (Intake Queue)</span>
+                                @if(($maint['pending_intakes_count'] ?? 0) > 0)
+                                    <span style="font-size: 0.6875rem; font-weight: 700; background: #fef3c7; color: #b45309; padding: 0.125rem 0.5rem; border-radius: 9999px;">
+                                        {{ $maint['pending_intakes_count'] }} Pending
+                                    </span>
+                                @endif
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                @if(\App\Filament\Resources\Operations\MaintenanceIntakeResource::canCreate())
+                                    <a href="{{ \App\Filament\Resources\Operations\MaintenanceIntakeResource::getUrl('create') }}" style="font-size: 0.75rem; color: #d97706; text-decoration: none; font-weight: 600;">+ Report Issue</a>
+                                @endif
+                                <a href="{{ \App\Filament\Resources\Operations\MaintenanceIntakeResource::getUrl('index') }}" style="font-size: 0.75rem; color: #0284c7; text-decoration: none; font-weight: 600;">View All Reports &rarr;</a>
+                            </div>
+                        </div>
+                    </x-slot>
+
+                    <div style="overflow-x: auto;">
+                        <table style="width: 100%; text-align: left; border-collapse: collapse; font-size: 0.8125rem;">
+                            <thead>
+                                <tr style="border-bottom: 1px solid #e2e8f0; color: #64748b;">
+                                    <th style="padding: 0.625rem 0.5rem;">Intake #</th>
+                                    <th style="padding: 0.625rem 0.5rem;">Issue Summary</th>
+                                    <th style="padding: 0.625rem 0.5rem;">Property</th>
+                                    <th style="padding: 0.625rem 0.5rem;">Severity</th>
+                                    <th style="padding: 0.625rem 0.5rem;">Submitted By</th>
+                                    <th style="padding: 0.625rem 0.5rem;">Submitted</th>
+                                    <th style="padding: 0.625rem 0.5rem; text-align: right;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($maint['pending_intakes'] as $intake)
+                                    @php
+                                        $intakeSeverity = $intake->reported_severity?->value ?? (string) $intake->reported_severity;
+                                    @endphp
+                                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                                        <td style="padding: 0.625rem 0.5rem; font-weight: 700; color: #0f172a;">{{ $intake->intake_number }}</td>
+                                        <td style="padding: 0.625rem 0.5rem; font-weight: 600; color: #1e293b;">{{ $intake->title }}</td>
+                                        <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $intake->property?->building_name ?? 'N/A' }}</td>
+                                        <td style="padding: 0.625rem 0.5rem;">
+                                            <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 9999px; {{ $intakeSeverity === 'emergency' ? 'background: #fee2e2; color: #dc2626;' : ($intakeSeverity === 'high' ? 'background: #ffedd5; color: #ea580c;' : 'background: #f1f5f9; color: #475569;') }}">
+                                                {{ strtoupper($intakeSeverity ?: 'MEDIUM') }}
+                                            </span>
+                                        </td>
+                                        <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $intake->submittedBy?->name ?? '—' }}</td>
+                                        <td style="padding: 0.625rem 0.5rem; color: #64748b;">{{ $intake->created_at?->diffForHumans() }}</td>
+                                        <td style="padding: 0.625rem 0.5rem; text-align: right;">
+                                            <a href="{{ \App\Filament\Resources\Operations\MaintenanceIntakeResource::getUrl('edit', ['record' => $intake]) }}" style="font-weight: 600; color: #d97706; text-decoration: none;">
+                                                {{ auth()->user()?->can('convert', $intake) ? 'Review / Convert' : 'View' }}
+                                            </a>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="7" style="padding: 1.5rem; text-align: center; color: #64748b;">No pending issue reports awaiting triage.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </x-filament::section>
+            @endif
 
         <!-- ================= TAB 3: AUDITS & QUALITY ================= -->
         @elseif ($activeTab === 'audits')
@@ -644,6 +741,7 @@
         @if ($activeTab === 'renewals')
             @php
                 $renewals = $this->getRenewalsData();
+                $canViewLeaseRent = $this->canViewLeaseRent();
             @endphp
 
             <div style="display: flex; flex-direction: column; gap: 1.25rem;">
@@ -657,7 +755,8 @@
                             <div>
                                 <div style="font-size: 0.6875rem; font-weight: 700; color: #991b1b; text-transform: uppercase;">Critical (&lt; 30 Days)</div>
                                 <div style="font-size: 1.5rem; font-weight: 800; color: #0f172a; margin-top: 0.25rem;">{{ $renewals['critical_count'] }}</div>
-                                <div style="font-size: 0.6875rem; color: #ef4444; font-weight: 600; margin-top: 0.25rem;">Urgent notice / action needed</div>
+                                <div style="font-size: 0.8125rem; font-weight: 700; color: #dc2626; margin-top: 0.25rem;">₹{{ number_format($renewals['critical_rent_at_risk'], 0) }} <span style="font-weight: 500; font-size: 0.6875rem; color: #64748b;">/ mo at risk</span></div>
+                                <div style="font-size: 0.6875rem; color: #ef4444; font-weight: 600; margin-top: 0.2rem;">Urgent notice / action needed</div>
                             </div>
                             <div style="width: 2.25rem; height: 2.25rem; border-radius: 0.5rem; background: #fef2f2; color: #dc2626; display: flex; align-items: center; justify-content: center;">
                                 <x-filament::icon icon="heroicon-m-exclamation-triangle" style="width: 1.25rem; height: 1.25rem;" />
@@ -671,7 +770,8 @@
                             <div>
                                 <div style="font-size: 0.6875rem; font-weight: 700; color: #92400e; text-transform: uppercase;">Upcoming (31–60 Days)</div>
                                 <div style="font-size: 1.5rem; font-weight: 800; color: #0f172a; margin-top: 0.25rem;">{{ $renewals['upcoming_count'] }}</div>
-                                <div style="font-size: 0.6875rem; color: #d97706; font-weight: 600; margin-top: 0.25rem;">Renewal negotiation window</div>
+                                <div style="font-size: 0.8125rem; font-weight: 700; color: #d97706; margin-top: 0.25rem;">₹{{ number_format($renewals['upcoming_rent_at_risk'], 0) }} <span style="font-weight: 500; font-size: 0.6875rem; color: #64748b;">/ mo at risk</span></div>
+                                <div style="font-size: 0.6875rem; color: #d97706; font-weight: 600; margin-top: 0.2rem;">Renewal negotiation window</div>
                             </div>
                             <div style="width: 2.25rem; height: 2.25rem; border-radius: 0.5rem; background: #fffbeb; color: #d97706; display: flex; align-items: center; justify-content: center;">
                                 <x-filament::icon icon="heroicon-m-chat-bubble-left-right" style="width: 1.25rem; height: 1.25rem;" />
@@ -685,7 +785,8 @@
                             <div>
                                 <div style="font-size: 0.6875rem; font-weight: 700; color: #1e40af; text-transform: uppercase;">Pipeline (61–90 Days)</div>
                                 <div style="font-size: 1.5rem; font-weight: 800; color: #0f172a; margin-top: 0.25rem;">{{ $renewals['pipeline_count'] }}</div>
-                                <div style="font-size: 0.6875rem; color: #2563eb; font-weight: 600; margin-top: 0.25rem;">Early tenant check-in</div>
+                                <div style="font-size: 0.8125rem; font-weight: 700; color: #2563eb; margin-top: 0.25rem;">₹{{ number_format($renewals['pipeline_rent_at_risk'], 0) }} <span style="font-weight: 500; font-size: 0.6875rem; color: #64748b;">/ mo at risk</span></div>
+                                <div style="font-size: 0.6875rem; color: #2563eb; font-weight: 600; margin-top: 0.2rem;">Early tenant check-in</div>
                             </div>
                             <div style="width: 2.25rem; height: 2.25rem; border-radius: 0.5rem; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center;">
                                 <x-filament::icon icon="heroicon-m-calendar" style="width: 1.25rem; height: 1.25rem;" />
@@ -729,7 +830,9 @@
                                 <tr style="border-bottom: 1px solid #e2e8f0; color: #64748b;">
                                     <th style="padding: 0.625rem 0.5rem;">Property / Unit</th>
                                     <th style="padding: 0.625rem 0.5rem;">Primary Tenant</th>
-                                    <th style="padding: 0.625rem 0.5rem;">Monthly Rent</th>
+                                    @if ($canViewLeaseRent)
+                                        <th style="padding: 0.625rem 0.5rem;">Monthly Rent</th>
+                                    @endif
                                     <th style="padding: 0.625rem 0.5rem;">Expiry Date & Countdown</th>
                                     <th style="padding: 0.625rem 0.5rem;">Notice Period</th>
                                     <th style="padding: 0.625rem 0.5rem;">Status / Deboarding</th>
@@ -752,9 +855,11 @@
                                             <div style="font-weight: 600; color: #1e293b;">{{ $tenant?->display_name ?? 'Tenant' }}</div>
                                             <div style="font-size: 0.6875rem; color: #64748b;">{{ $tenant?->phone_number ?? '-' }}</div>
                                         </td>
-                                        <td style="padding: 0.625rem 0.5rem; font-weight: 700; color: #0f172a;">
-                                            ₹{{ number_format($agr->rent_amount, 0) }}
-                                        </td>
+                                        @if ($canViewLeaseRent)
+                                            <td style="padding: 0.625rem 0.5rem; font-weight: 700; color: #0f172a;">
+                                                ₹{{ number_format($agr->rent_amount, 0) }}
+                                            </td>
+                                        @endif
                                         <td style="padding: 0.625rem 0.5rem;">
                                             <div style="font-weight: 600; color: #1e293b;">{{ $endDate->format('d M Y') }}</div>
                                             @if ($diffDays < 0)
@@ -808,7 +913,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="7" style="padding: 1.5rem; text-align: center; color: #64748b;">
+                                        <td colspan="{{ $canViewLeaseRent ? 7 : 6 }}" style="padding: 1.5rem; text-align: center; color: #64748b;">
                                             No leases expiring within the next 90 days. All active tenancies are secured.
                                         </td>
                                     </tr>

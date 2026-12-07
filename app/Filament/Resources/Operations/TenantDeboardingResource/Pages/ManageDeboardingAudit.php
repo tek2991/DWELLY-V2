@@ -34,9 +34,6 @@ class ManageDeboardingAudit extends EditRecord
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         if ($user->hasAnyRole(['Supply Manager', 'Demand Manager', 'Accountant']) && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])) {
             return false;
@@ -51,7 +48,7 @@ class ManageDeboardingAudit extends EditRecord
         /** @var TenantDeboarding $record */
         $record = $this->getRecord();
         $isCompleted = $record && $record->status === DeboardingStatus::COMPLETED;
-        $canTrigger = auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || auth()->user()?->roles->isEmpty();
+        $canTrigger = auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
 
         return [
             Action::make('triggerAudit')

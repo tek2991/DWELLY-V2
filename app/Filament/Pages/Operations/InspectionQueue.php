@@ -40,9 +40,6 @@ class InspectionQueue extends Page implements HasTable
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('audit.viewAny') || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Operations Executive']);
     }

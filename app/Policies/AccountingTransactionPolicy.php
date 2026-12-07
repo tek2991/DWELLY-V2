@@ -16,9 +16,6 @@ class AccountingTransactionPolicy
             return true;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return null;
     }

@@ -4,7 +4,7 @@ namespace App\Domain\Maintenance\Models;
 
 use App\Domain\Audit\Models\Audit;
 use App\Domain\Finance\Models\VendorBill;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Party\Models\Party;
@@ -31,7 +31,8 @@ class MaintenanceRequest extends DomainModel implements HasMedia
             ->logOnly([
                 'property_id',
                 'title',
-                'priority',
+                'severity',
+                'recommended_days',
                 'status',
                 'payer_type',
                 'is_direct_vendor',
@@ -84,7 +85,8 @@ class MaintenanceRequest extends DomainModel implements HasMedia
         'reporter_type',
         'title',
         'description',
-        'priority',
+        'severity',
+        'recommended_days',
         'status',
         'payer_type',
         'is_direct_vendor',
@@ -118,7 +120,8 @@ class MaintenanceRequest extends DomainModel implements HasMedia
     ];
 
     protected $casts = [
-        'priority' => MaintenancePriority::class,
+        'severity' => MaintenanceSeverity::class,
+        'recommended_days' => 'integer',
         'status' => MaintenanceStatus::class,
         'payer_type' => PayerType::class,
         'is_direct_vendor' => 'boolean',
@@ -262,6 +265,7 @@ class MaintenanceRequest extends DomainModel implements HasMedia
 
         return in_array($statusVal, [
             MaintenanceStatus::QUOTATION_APPROVED->value,
+            MaintenanceStatus::WORK_ORDER_ISSUED->value,
             MaintenanceStatus::IN_PROGRESS->value,
             MaintenanceStatus::WORK_COMPLETED->value,
             MaintenanceStatus::AUDIT_PENDING->value,
@@ -309,7 +313,7 @@ class MaintenanceRequest extends DomainModel implements HasMedia
     {
         $current = $this->status instanceof MaintenanceStatus
             ? $this->status
-            : (MaintenanceStatus::tryFrom((string) $this->status) ?? MaintenanceStatus::SUBMITTED);
+            : (MaintenanceStatus::tryFrom((string) $this->status) ?? MaintenanceStatus::CREATED);
 
         return $current->canTransitionTo($target);
     }
@@ -426,5 +430,52 @@ class MaintenanceRequest extends DomainModel implements HasMedia
     public function tasks(): \Illuminate\Database\Eloquent\Relations\MorphMany
     {
         return $this->morphMany(\App\Domain\Task\Models\Task::class, 'taskable');
+    }
+
+    public function getDueDate(): ?\Carbon\Carbon
+    {
+        if ($this->recommended_days === null || ! $this->created_at) {
+            return null;
+        }
+
+        return $this->created_at->copy()->startOfDay()->addDays((int) $this->recommended_days);
+    }
+
+    public function getDaysRemaining(): ?int
+    {
+        $dueDate = $this->getDueDate();
+        if (! $dueDate) {
+            return null;
+        }
+
+        $referenceDate = in_array($this->status, [
+            MaintenanceStatus::RESOLVED,
+            MaintenanceStatus::CLOSED,
+            MaintenanceStatus::CANCELLED,
+        ])
+            ? ($this->completed_at ?? $this->resolved_at ?? now())
+            : now();
+
+        return (int) $referenceDate->copy()->startOfDay()->diffInDays($dueDate, false);
+    }
+
+    public function getDaysRemainingLabel(): string
+    {
+        $days = $this->getDaysRemaining();
+        if ($days === null) {
+            return '—';
+        }
+
+        if ($days === 0) {
+            return 'Due today';
+        }
+
+        if ($days > 0) {
+            return $days === 1 ? '1 day left' : "{$days} days left";
+        }
+
+        $overdue = abs($days);
+
+        return $overdue === 1 ? '1 day overdue' : "{$overdue} days overdue";
     }
 }

@@ -342,7 +342,7 @@
                             </span>
                         </div>
 
-                        @if(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                        @if(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))
                         <button 
                             type="button" 
                             @click="confirmModalOpen = true" 
@@ -667,7 +667,7 @@
             </div>
 
             <div style="display: flex; gap: 0.75rem;">
-                @if(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                @if(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))
                 <button 
                     type="button" 
                     @click="confirmModalOpen = true"

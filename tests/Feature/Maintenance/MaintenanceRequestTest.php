@@ -7,7 +7,7 @@ use App\Domain\Audit\Enums\AuditType;
 use App\Domain\Audit\Models\Audit;
 use App\Domain\Audit\Models\AuditCategory;
 use App\Domain\Audit\Models\AuditItem;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
@@ -164,8 +164,8 @@ class MaintenanceRequestTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'AC Leakage & Water Meter Leak',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         MaintenanceRequestItem::create([
@@ -337,11 +337,11 @@ class MaintenanceRequestTest extends TestCase
             'title' => 'Direct Owner Door Repair',
             'payer_type' => PayerType::OWNER_DIRECT,
             'is_direct_vendor' => true,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         $this->assertTrue($request->is_direct_vendor);
-        $this->assertEquals(MaintenanceStatus::SUBMITTED, $request->status);
+        $this->assertEquals(MaintenanceStatus::CREATED, $request->status);
 
         // Mark repair completed
         $request->update(['status' => MaintenanceStatus::WORK_COMPLETED, 'completed_at' => now()]);
@@ -360,7 +360,7 @@ class MaintenanceRequestTest extends TestCase
             'title' => 'Dwelly Facilitated Water Heater Replacement',
             'payer_type' => PayerType::DWELLY_INVOICE_OWNER,
             'is_direct_vendor' => false,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         $this->assertFalse($request->is_direct_vendor);
@@ -403,7 +403,7 @@ class MaintenanceRequestTest extends TestCase
             'title' => 'Kitchen Sink Pipe Replacement',
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         $user = \App\Models\User::factory()->create();
@@ -489,11 +489,11 @@ class MaintenanceRequestTest extends TestCase
             'property_id' => $property->id,
             'title' => 'Master Bathroom Water Heater Replacement',
             'description' => 'Geyser is short circuiting and leaking from the base.',
-            'priority' => MaintenancePriority::HIGH,
+            'severity' => MaintenanceSeverity::HIGH,
             'reporter_type' => 'staff',
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         $item = \App\Domain\Maintenance\Models\MaintenanceRequestItem::create([
@@ -519,7 +519,7 @@ class MaintenanceRequestTest extends TestCase
         $initialForm = $testInitial->instance()->getSchema('form');
         $this->assertFalse($initialForm->getComponent('property_id')->isDisabled());
         $this->assertFalse($initialForm->getComponent('title')->isDisabled());
-        $this->assertFalse($initialForm->getComponent('priority')->isDisabled());
+        $this->assertFalse($initialForm->getComponent('severity')->isDisabled());
         $this->assertFalse($initialForm->getComponent('reporter_type')->isDisabled());
         $this->assertFalse($initialForm->getComponent('description')->isDisabled());
 
@@ -557,7 +557,7 @@ class MaintenanceRequestTest extends TestCase
         $lockedForm = $testLocked->instance()->getSchema('form');
         $this->assertTrue($lockedForm->getComponent('property_id')->isDisabled());
         $this->assertTrue($lockedForm->getComponent('title')->isDisabled());
-        $this->assertTrue($lockedForm->getComponent('priority')->isDisabled());
+        $this->assertTrue($lockedForm->getComponent('severity')->isDisabled());
         $this->assertTrue($lockedForm->getComponent('reporter_type')->isDisabled());
         $this->assertTrue($lockedForm->getComponent('description')->isDisabled());
         $this->assertTrue($lockedForm->getComponent('payer_type')->isDisabled());
@@ -736,7 +736,7 @@ class MaintenanceRequestTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'AC Compressor Failure',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'client_accepted_by_name' => 'Owner Doe',
             'client_accepted_at' => now(),
@@ -830,7 +830,7 @@ class MaintenanceRequestTest extends TestCase
             'title' => 'Direct Route Glass Window Repair',
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => true,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         $user = \App\Models\User::factory()->create();
@@ -1026,5 +1026,52 @@ class MaintenanceRequestTest extends TestCase
 
         $request->refresh();
         $this->assertEquals(MaintenanceStatus::CLOSED, $request->status);
+    }
+
+    public function test_recommended_days_and_granular_status_lifecycle(): void
+    {
+        $property = Property::create([
+            'building_name' => 'Cedar Heights 101',
+            'status' => 'active',
+        ]);
+
+        $vendor = Party::create([
+            'display_name' => 'Alpha Plumbing',
+            'party_type' => 'organization',
+        ]);
+
+        $request = MaintenanceRequest::create([
+            'property_id' => $property->id,
+            'title' => 'Main Valve Leak',
+            'description' => 'Valve dripping continuously.',
+            'severity' => MaintenanceSeverity::HIGH,
+            'recommended_days' => 3,
+            'status' => MaintenanceStatus::CREATED,
+            'payer_type' => PayerType::OWNER,
+        ]);
+
+        $this->assertEquals(3, $request->getDaysRemaining());
+        $this->assertEquals('3 days left', $request->getDaysRemainingLabel());
+
+        $request->forceFill(['created_at' => now()->subDays(5)])->saveQuietly();
+        $this->assertEquals(-2, $request->getDaysRemaining());
+        $this->assertEquals('2 days overdue', $request->getDaysRemainingLabel());
+
+        // Adding a repair item advances CREATED -> REPAIR_ITEMS_ADDED
+        MaintenanceRequestItem::create([
+            'maintenance_request_id' => $request->id,
+            'issue_description' => 'Replace main valve',
+            'repair_action' => 'Replace',
+        ]);
+        $this->assertEquals(MaintenanceStatus::REPAIR_ITEMS_ADDED, $request->fresh()->status);
+
+        // Adding a vendor quote advances REPAIR_ITEMS_ADDED -> VENDOR_QUOTES_COLLECTION
+        MaintenanceVendorQuote::create([
+            'maintenance_request_id' => $request->id,
+            'vendor_party_id' => $vendor->id,
+            'trade_title' => 'Plumbing',
+            'quoted_cost' => 1200.00,
+        ]);
+        $this->assertEquals(MaintenanceStatus::VENDOR_QUOTES_COLLECTION, $request->fresh()->status);
     }
 }

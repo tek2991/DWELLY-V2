@@ -25,9 +25,6 @@ class ReferenceDataCluster extends Cluster
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('admin.masters.viewAny')
             || $user->hasAnyRole([RoleName::BUSINESS_OWNER, RoleName::CITY_MANAGER, RoleName::ACCOUNTANT]);

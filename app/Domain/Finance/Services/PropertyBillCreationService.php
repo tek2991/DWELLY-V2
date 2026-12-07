@@ -91,7 +91,7 @@ class PropertyBillCreationService
 
             // Auto-post if requested and user is authorized
             $canAutoPost = ! empty($data['auto_post'])
-                && (! $creator || $creator->can('billing.bill.approve') || $creator->hasAnyRole(['Business Owner', 'Accountant']) || $creator->roles->isEmpty());
+                && (! $creator || $creator->can('billing.bill.approve') || $creator->hasAnyRole(['Business Owner', 'Accountant']));
 
             if ($canAutoPost) {
                 $this->billService->post($bill);

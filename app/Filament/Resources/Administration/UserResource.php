@@ -65,7 +65,7 @@ class UserResource extends Resource
             return false;
         }
 
-        return $user->hasRole(RoleName::BUSINESS_OWNER) || $user->can('admin.users.delete') || $user->roles->isEmpty();
+        return $user->hasRole(RoleName::BUSINESS_OWNER) || $user->can('admin.users.delete');
     }
 
     public static function getEloquentQuery(): Builder
@@ -73,7 +73,7 @@ class UserResource extends Resource
         $query = parent::getEloquentQuery();
         $user = auth()->user();
 
-        if (! $user || $user->hasRole(RoleName::BUSINESS_OWNER) || $user->roles->isEmpty()) {
+        if (! $user || $user->hasRole(RoleName::BUSINESS_OWNER)) {
             return $query;
         }
 
@@ -125,7 +125,7 @@ class UserResource extends Resource
                     ->relationship(
                         'branches',
                         'name',
-                        modifyQueryUsing: fn ($query) => (auth()->user()?->hasRole(RoleName::BUSINESS_OWNER) || auth()->user()?->roles->isEmpty())
+                        modifyQueryUsing: fn ($query) => (auth()->user()?->hasRole(RoleName::BUSINESS_OWNER))
                             ? $query
                             : $query->whereIn('branches.id', auth()->user()?->branches->pluck('id') ?? [])
                     )
@@ -191,7 +191,7 @@ class UserResource extends Resource
             }
 
             $query->whereIn('id', $selectedBranchIds);
-        } elseif (! (auth()->user()?->hasRole(RoleName::BUSINESS_OWNER) || auth()->user()?->roles->isEmpty())) {
+        } elseif (! (auth()->user()?->hasRole(RoleName::BUSINESS_OWNER))) {
             $query->whereIn('id', auth()->user()?->branches->pluck('id') ?? []);
         }
 

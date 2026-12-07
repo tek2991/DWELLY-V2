@@ -2,6 +2,7 @@
 
 namespace App\Domain\Maintenance\Services;
 
+use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Models\MaintenanceClientQuote;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -52,10 +53,22 @@ class MaintenanceQuotationPdfService
         ]);
 
         if ($quote->maintenanceRequest) {
-            $quote->maintenanceRequest->update([
+            $request = $quote->maintenanceRequest;
+            $updateRequestData = [
                 'quotation_amount' => $quote->total_amount,
-            ]);
-            $quote->maintenanceRequest->syncQuotationTotals();
+            ];
+            if (in_array($request->status, [
+                MaintenanceStatus::DRAFT,
+                MaintenanceStatus::CREATED,
+                MaintenanceStatus::REPAIR_ITEMS_ADDED,
+                MaintenanceStatus::VENDOR_ASSIGNED,
+                MaintenanceStatus::VENDOR_QUOTES_COLLECTION,
+                MaintenanceStatus::QUOTED,
+            ])) {
+                $updateRequestData['status'] = MaintenanceStatus::QUOTATION_PENDING;
+            }
+            $request->update($updateRequestData);
+            $request->syncQuotationTotals();
         }
 
         return $media;

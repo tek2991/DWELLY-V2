@@ -40,9 +40,6 @@ class ManageDeboardingCompletion extends EditRecord
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         if ($user->hasAnyRole(['Operations Executive', 'Demand Manager', 'Supply Manager']) && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])) {
             return false;
@@ -57,7 +54,7 @@ class ManageDeboardingCompletion extends EditRecord
         /** @var TenantDeboarding $record */
         $record = $this->getRecord();
         $isCompleted = $record && $record->status === DeboardingStatus::COMPLETED;
-        $canComplete = auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || auth()->user()?->roles->isEmpty();
+        $canComplete = auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']);
 
         return [
             Action::make('completeDeboarding')

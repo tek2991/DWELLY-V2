@@ -59,9 +59,6 @@ class OwnerPayoutResource extends Resource
         if (! $user) {
             return false;
         }
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('payout.viewAny')
             || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Operations Manager', 'Supply Manager']);
@@ -73,9 +70,6 @@ class OwnerPayoutResource extends Resource
         if (! $user) {
             return false;
         }
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('payout.disburse')
             || $user->hasAnyRole(['Business Owner', 'Accountant']);
@@ -86,9 +80,6 @@ class OwnerPayoutResource extends Resource
         $user = auth()->user();
         if (! $user) {
             return false;
-        }
-        if ($user->roles->isEmpty()) {
-            return true;
         }
 
         if ($record->status === 'completed') {
@@ -104,9 +95,6 @@ class OwnerPayoutResource extends Resource
         $user = auth()->user();
         if (! $user) {
             return false;
-        }
-        if ($user->roles->isEmpty()) {
-            return true;
         }
 
         if ($record->status === 'completed') {

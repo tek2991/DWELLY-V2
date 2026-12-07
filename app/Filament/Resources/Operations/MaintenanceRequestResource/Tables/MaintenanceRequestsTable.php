@@ -4,7 +4,7 @@ namespace App\Filament\Resources\Operations\MaintenanceRequestResource\Tables;
 
 use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Services\AuditReviewService;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
 use Filament\Actions\Action;
@@ -48,54 +48,59 @@ class MaintenanceRequestsTable
                     }),
 
                 TextColumn::make('title')
+                    ->label('Title / Severity')
                     ->searchable()
-                    ->limit(28),
+                    ->limit(28)
+                    ->tooltip(fn ($record) => $record->title)
+                    ->description(fn ($record) => $record->severity?->getLabel() ?? ucfirst((string) $record->severity)),
 
-                TextColumn::make('priority')
+                TextColumn::make('days_remaining')
+                    ->label('Timeline')
+                    ->state(fn ($record) => $record->getDaysRemainingLabel())
                     ->badge()
-                    ->sortable(),
+                    ->color(function ($record) {
+                        if (in_array($record->status, [MaintenanceStatus::RESOLVED, MaintenanceStatus::CLOSED, MaintenanceStatus::CANCELLED])) {
+                            return 'gray';
+                        }
+                        $days = $record->getDaysRemaining();
+                        if ($days === null) {
+                            return 'gray';
+                        }
+                        if ($days < 0) {
+                            return 'danger';
+                        }
+                        if ($days <= 1) {
+                            return 'warning';
+                        }
+
+                        return 'success';
+                    })
+                    ->description(fn ($record) => $record->recommended_days ? "Target: {$record->recommended_days}d" : null)
+                    ->sortable(query: fn ($query, string $direction) => $query->orderBy('recommended_days', $direction)),
 
                 TextColumn::make('status')
                     ->badge()
                     ->sortable(),
 
                 TextColumn::make('payer_type')
-                    ->label('Payer')
+                    ->label('Payer / Route')
                     ->badge()
-                    ->sortable(),
-
-                TextColumn::make('route')
-                    ->label('Execution Route')
-                    ->state(fn ($record) => $record->is_direct_vendor ? 'Direct' : 'Dwelly Coordinated')
-                    ->badge()
-                    ->color(fn ($record) => $record->is_direct_vendor ? 'warning' : 'info'),
-
-                TextColumn::make('vendor_info')
-                    ->label('Vendor / Trades')
-                    ->state(function ($record) {
-                        if ($record->is_direct_vendor) {
-                            return 'Client Direct';
-                        }
-                        $count = $record->vendorQuotes()->count();
-                        if ($count > 0) {
-                            return "{$count} Trade(s)";
-                        }
-
-                        return $record->vendor?->display_name ?? 'Unassigned';
-                    }),
+                    ->sortable()
+                    ->description(fn ($record) => $record->is_direct_vendor ? 'Direct' : 'Dwelly Coordinated'),
 
                 TextColumn::make('total_client_cost')
                     ->label('Quoted (₹)')
                     ->money('INR')
                     ->visible(fn (): bool => auth()->user()?->can('viewAny', \App\Domain\Maintenance\Models\MaintenanceClientQuote::class) ?? false)
                     ->state(fn ($record) => $record->total_client_cost > 0 ? $record->total_client_cost : $record->quotation_amount)
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('assignedInspector.name')
-                    ->label('Inspector')
+                    ->label('Assigned To')
                     ->placeholder('Unassigned')
                     ->searchable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
 
                 TextColumn::make('created_at')
                     ->dateTime('d M Y, H:i')
@@ -110,8 +115,9 @@ class MaintenanceRequestsTable
                     ->preload(),
                 SelectFilter::make('status')
                     ->options(MaintenanceStatus::class),
-                SelectFilter::make('priority')
-                    ->options(MaintenancePriority::class),
+                SelectFilter::make('severity')
+                    ->label('Severity')
+                    ->options(MaintenanceSeverity::class),
                 SelectFilter::make('payer_type')
                     ->options(PayerType::class),
                 TernaryFilter::make('is_direct_vendor')

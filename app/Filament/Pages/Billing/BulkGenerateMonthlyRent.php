@@ -85,9 +85,6 @@ class BulkGenerateMonthlyRent extends Page
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         // Allowed: Business Owner, Accountant, City Manager (preview summary)
         // Forbidden: Operations Executive, Operations Manager, Demand Manager, Supply Manager
@@ -293,7 +290,7 @@ class BulkGenerateMonthlyRent extends Page
      */
     public function generateSingle(string $agreementId): void
     {
-        abort_unless(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty(), 403, 'Unauthorized to generate rent demands.');
+        abort_unless(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']), 403, 'Unauthorized to generate rent demands.');
 
         $agreement = TenancyAgreement::find($agreementId);
         if (! $agreement) {
@@ -333,7 +330,7 @@ class BulkGenerateMonthlyRent extends Page
      */
     public function generateSelected(): void
     {
-        abort_unless(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty(), 403, 'Unauthorized to generate rent demands.');
+        abort_unless(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']), 403, 'Unauthorized to generate rent demands.');
 
         $selectedSummary = $this->getSelectedSummary();
         if ($selectedSummary['count'] === 0) {
@@ -390,7 +387,7 @@ class BulkGenerateMonthlyRent extends Page
      */
     public function saveDemandAdjustment(string $agreementId, array $data): void
     {
-        abort_unless(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty(), 403, 'Unauthorized to adjust rent demands.');
+        abort_unless(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']), 403, 'Unauthorized to adjust rent demands.');
 
         $agreement = TenancyAgreement::find($agreementId);
         if (! $agreement) {
@@ -430,7 +427,7 @@ class BulkGenerateMonthlyRent extends Page
      */
     public function resetDemandAdjustment(string $agreementId): void
     {
-        abort_unless(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty(), 403, 'Unauthorized to adjust rent demands.');
+        abort_unless(auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']), 403, 'Unauthorized to adjust rent demands.');
 
         $agreement = TenancyAgreement::find($agreementId);
         if (! $agreement) {

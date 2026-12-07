@@ -64,8 +64,7 @@ class PropertyBillsRelationManager extends Component implements HasActions, HasF
                     ->button()
                     ->visible(fn (): bool => auth()->user()?->can('create', Bill::class)
                         || auth()->user()?->can('billing.bill.create')
-                        || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'Operations Manager'])
-                        || (bool) auth()->user()?->roles->isEmpty())
+                        || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'Operations Manager']))
                     ->modalHeading(fn () => "Record Bill for {$this->ownerRecord->code}")
                     ->modalDescription('Enter an incoming vendor bill for electricity, water, society maintenance, turnover services, or general operating expenses for this property.')
                     ->modalWidth(Width::TwoExtraLarge)
@@ -171,8 +170,7 @@ class PropertyBillsRelationManager extends Component implements HasActions, HasF
                                     ->label('Approve & Post to General Ledger immediately')
                                     ->default(true)
                                     ->visible(fn () => auth()->user()?->can('billing.bill.approve')
-                                        || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])
-                                        || (bool) auth()->user()?->roles->isEmpty())
+                                        || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))
                                     ->helperText('Automatically generates double-entry GL journal entries (DR Expense, CR Accounts Payable).')
                                     ->columnSpanFull(),
                             ]),
@@ -294,7 +292,7 @@ class PropertyBillsRelationManager extends Component implements HasActions, HasF
                         ->label('Record Payment')
                         ->icon('heroicon-o-banknotes')
                         ->color('success')
-                        ->visible(fn (Bill $record) => $record->balance_due > 0 && $record->status !== BillStatus::Draft && (auth()->user()?->can('billing.bill.pay') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
+                        ->visible(fn (Bill $record) => $record->balance_due > 0 && $record->status !== BillStatus::Draft && (auth()->user()?->can('billing.bill.pay') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
                         ->fillForm(fn (Bill $record): array => [
                             'amount' => $record->balance_due,
                             'payment_account_id' => Accounting::getDefaultBankAccountId(),
@@ -362,7 +360,7 @@ class PropertyBillsRelationManager extends Component implements HasActions, HasF
                         ->requiresConfirmation()
                         ->modalHeading(fn (Bill $record) => "Post Bill {$record->bill_number}")
                         ->modalDescription('Are you sure you want to approve and post this draft bill into the General Ledger?')
-                        ->visible(fn (Bill $record) => $record->status === BillStatus::Draft && (auth()->user()?->can('billing.bill.approve') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
+                        ->visible(fn (Bill $record) => $record->status === BillStatus::Draft && (auth()->user()?->can('billing.bill.approve') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
                         ->action(function (Bill $record) {
                             try {
                                 app(BillService::class)->post($record);

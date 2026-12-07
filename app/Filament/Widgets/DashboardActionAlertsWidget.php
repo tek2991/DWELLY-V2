@@ -8,7 +8,7 @@ use App\Domain\Agreement\Models\TenantDeboarding;
 use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Models\Audit;
 use App\Domain\Finance\Models\OwnerPayout;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Task\Enums\TaskStatus;
@@ -48,7 +48,7 @@ class DashboardActionAlertsWidget extends Widget
         ]);
         $maintenanceCount = (clone $openMaintenance)->count();
         $urgentMaintenanceCount = (clone $openMaintenance)
-            ->whereIn('priority', [MaintenancePriority::EMERGENCY, MaintenancePriority::HIGH])
+            ->whereIn('severity', [MaintenanceSeverity::EMERGENCY, MaintenanceSeverity::HIGH])
             ->count();
 
         // 2. Tasks / Works

@@ -41,8 +41,7 @@ class ListBills extends ListRecords
                 ->color('primary')
                 ->visible(fn (): bool => auth()->user()?->can('create', Bill::class)
                     || auth()->user()?->can('billing.bill.create')
-                    || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'Operations Manager'])
-                    || (bool) auth()->user()?->roles->isEmpty())
+                    || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'Operations Manager']))
                 ->modalHeading('Record Bill / Payable')
                 ->modalDescription('Enter an incoming vendor bill for property utilities, society dues, turnover services, or general operating expenses.')
                 ->modalWidth(Width::TwoExtraLarge)
@@ -158,8 +157,7 @@ class ListBills extends ListRecords
                                 ->label('Approve & Post to General Ledger immediately')
                                 ->default(true)
                                 ->visible(fn () => auth()->user()?->can('billing.bill.approve')
-                                    || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])
-                                    || (bool) auth()->user()?->roles->isEmpty())
+                                    || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))
                                 ->helperText('Automatically generates double-entry GL journal entries (DR Expense, CR Accounts Payable).')
                                 ->columnSpanFull(),
                         ]),

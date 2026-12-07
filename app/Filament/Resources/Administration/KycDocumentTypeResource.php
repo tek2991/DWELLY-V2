@@ -49,9 +49,6 @@ class KycDocumentTypeResource extends Resource
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->hasAnyRole([RoleName::BUSINESS_OWNER, RoleName::CITY_MANAGER, RoleName::OPERATIONS_MANAGER, 'admin', 'Super Admin'])
             || $user->can('admin.kyc_documents.manage');

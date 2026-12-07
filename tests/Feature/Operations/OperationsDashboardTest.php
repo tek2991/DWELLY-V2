@@ -7,14 +7,17 @@ use App\Domain\Agreement\Models\TenancyAgreement;
 use App\Domain\Agreement\Models\TenantDeboarding;
 use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Models\Audit;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Auth\Enums\RoleName;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
+use App\Domain\Maintenance\Models\MaintenanceIntake;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Party\Models\Party;
 use App\Domain\Property\Models\Property;
 use App\Filament\Pages\Operations\OperationsDashboard;
 use App\Models\Branch;
 use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tek2991\Accounting\Database\Seeders\DefaultChartOfAccountsSeeder;
@@ -33,6 +36,7 @@ class OperationsDashboardTest extends TestCase
         parent::setUp();
 
         $this->seed(DefaultChartOfAccountsSeeder::class);
+        $this->seed(RolesAndPermissionsSeeder::class);
 
         $org = Organization::create([
             'name' => 'Dwelly Living Private Limited',
@@ -48,6 +52,7 @@ class OperationsDashboardTest extends TestCase
         ]);
 
         $this->user = User::factory()->create();
+        $this->user->assignRole(RoleName::OPERATIONS_MANAGER->value);
         $this->user->branches()->attach($this->branch->id);
     }
 
@@ -56,7 +61,7 @@ class OperationsDashboardTest extends TestCase
         Livewire::actingAs($this->user)
             ->test(OperationsDashboard::class)
             ->assertSuccessful()
-            ->assertSet('activeTab', 'pipeline');
+            ->assertSet('activeTab', 'maintenance');
     }
 
     public function test_tab_switching_works_smoothly(): void
@@ -107,7 +112,8 @@ class OperationsDashboardTest extends TestCase
         ]);
 
         $component = Livewire::actingAs($this->user)
-            ->test(OperationsDashboard::class);
+            ->test(OperationsDashboard::class)
+            ->call('setTab', 'pipeline');
 
         $data = $component->instance()->getPipelineData();
         $this->assertEquals(2, $data['total']);
@@ -124,7 +130,7 @@ class OperationsDashboardTest extends TestCase
         $this->assertCount(5, $component->instance()->getQuickActions());
     }
 
-    public function test_maintenance_data_categorizes_by_priority(): void
+    public function test_maintenance_data_categorizes_by_days_and_shows_severity_and_assignee(): void
     {
         $property = Property::create([
             'building_name' => 'Maple Tower',
@@ -133,31 +139,59 @@ class OperationsDashboardTest extends TestCase
             'branch_id' => $this->branch->id,
         ]);
 
-        MaintenanceRequest::create([
+        $overdueTicket = MaintenanceRequest::create([
             'property_id' => $property->id,
             'ticket_number' => 'TKT-101',
             'title' => 'Gas Leakage Emergency',
-            'priority' => MaintenancePriority::EMERGENCY,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::EMERGENCY,
+            'recommended_days' => 2,
+            'assigned_inspector_id' => $this->user->id,
+            'status' => MaintenanceStatus::CREATED,
             'branch_id' => $this->branch->id,
         ]);
+        $overdueTicket->forceFill(['created_at' => now()->subDays(5)])->saveQuietly();
 
         MaintenanceRequest::create([
             'property_id' => $property->id,
             'ticket_number' => 'TKT-102',
             'title' => 'Broken AC Cooling',
-            'priority' => MaintenancePriority::HIGH,
+            'severity' => MaintenanceSeverity::HIGH,
+            'recommended_days' => 5,
+            'assigned_inspector_id' => $this->user->id,
             'status' => MaintenanceStatus::IN_PROGRESS,
             'branch_id' => $this->branch->id,
         ]);
 
+        MaintenanceIntake::create([
+            'property_id' => $property->id,
+            'title' => 'Corridor Light Flickering',
+            'reported_severity' => MaintenanceSeverity::MEDIUM,
+            'description' => 'Light flickers intermittently.',
+            'submitted_by_id' => $this->user->id,
+            'branch_id' => $this->branch->id,
+        ]);
+
         $component = Livewire::actingAs($this->user)
-            ->test(OperationsDashboard::class);
+            ->test(OperationsDashboard::class)
+            ->call('setTab', 'maintenance');
 
         $data = $component->instance()->getMaintenanceData();
         $this->assertEquals(2, $data['total_open']);
-        $this->assertEquals(1, $data['p1_emergency']);
-        $this->assertEquals(1, $data['p2_high']);
+        $this->assertEquals(1, $data['pending_intakes_count']);
+        $this->assertCount(1, $data['pending_intakes']);
+        $this->assertEquals(1, $data['overdue_count']);
+        $this->assertEquals(1, $data['this_week_count']);
+        $this->assertEquals(0, $data['due_soon_count']);
+        $this->assertEquals(0, $data['later_or_unset_count']);
+
+        $component->assertSee('Overdue');
+        $component->assertSee('Due Soon (0–2 Days)');
+        $component->assertSee('EMERGENCY');
+        $component->assertSee('3 days overdue');
+        $component->assertSee('5 days left');
+        $component->assertSee($this->user->name);
+        $component->assertSee('Pending Issue Reports (Intake Queue)');
+        $component->assertSee('Corridor Light Flickering');
     }
 
     public function test_audits_data_identifies_pending_reviews(): void
@@ -178,7 +212,8 @@ class OperationsDashboardTest extends TestCase
         ]);
 
         $component = Livewire::actingAs($this->user)
-            ->test(OperationsDashboard::class);
+            ->test(OperationsDashboard::class)
+            ->call('setTab', 'pipeline');
 
         $data = $component->instance()->getAuditsData();
         $this->assertEquals(1, $data['pending_review_count']);
@@ -220,10 +255,85 @@ class OperationsDashboardTest extends TestCase
         ]);
 
         $component = Livewire::actingAs($this->user)
-            ->test(OperationsDashboard::class);
+            ->test(OperationsDashboard::class)
+            ->call('setTab', 'pipeline');
 
         $data = $component->instance()->getMoveInsMoveOutsData();
         $this->assertGreaterThanOrEqual(1, $data['move_ins_count']);
         $this->assertGreaterThanOrEqual(1, $data['deboardings_count']);
+    }
+
+    public function test_renewals_data_calculates_revenue_at_risk_per_category(): void
+    {
+        $property = Property::create([
+            'building_name' => 'Oakwood Heights',
+            'code' => 'PROP-OH1',
+            'status' => 'Occupied',
+            'branch_id' => $this->branch->id,
+        ]);
+
+        TenancyAgreement::create([
+            'property_id' => $property->id,
+            'code' => 'AGR-CRIT-01',
+            'status' => 'active',
+            'start_date' => now()->subMonths(11)->toDateString(),
+            'end_date' => now()->addDays(15)->toDateString(),
+            'rent_amount' => 40000,
+            'security_deposit' => 80000,
+            'branch_id' => $this->branch->id,
+        ]);
+
+        TenancyAgreement::create([
+            'property_id' => $property->id,
+            'code' => 'AGR-UPC-01',
+            'status' => 'active',
+            'start_date' => now()->subMonths(10)->toDateString(),
+            'end_date' => now()->addDays(45)->toDateString(),
+            'rent_amount' => 30000,
+            'security_deposit' => 60000,
+            'branch_id' => $this->branch->id,
+        ]);
+
+        TenancyAgreement::create([
+            'property_id' => $property->id,
+            'code' => 'AGR-PIPE-01',
+            'status' => 'active',
+            'start_date' => now()->subMonths(9)->toDateString(),
+            'end_date' => now()->addDays(75)->toDateString(),
+            'rent_amount' => 25000,
+            'security_deposit' => 50000,
+            'branch_id' => $this->branch->id,
+        ]);
+
+        $component = Livewire::actingAs($this->user)
+            ->test(OperationsDashboard::class)
+            ->call('setTab', 'renewals');
+
+        $data = $component->instance()->getRenewalsData();
+        $this->assertEquals(1, $data['critical_count']);
+        $this->assertEquals(40000.0, $data['critical_rent_at_risk']);
+        $this->assertEquals(1, $data['upcoming_count']);
+        $this->assertEquals(30000.0, $data['upcoming_rent_at_risk']);
+        $this->assertEquals(1, $data['pipeline_count']);
+        $this->assertEquals(25000.0, $data['pipeline_rent_at_risk']);
+        $this->assertEquals(95000.0, $data['rent_at_risk']);
+
+        $component->assertSee('40,000');
+        $component->assertSee('30,000');
+        $component->assertSee('25,000');
+        $component->assertSee('Monthly Rent');
+
+        // Operations Executive should NOT see the Monthly Rent column or individual rent amounts in the table
+        $exec = User::factory()->create();
+        $exec->assignRole(RoleName::OPERATIONS_EXECUTIVE->value);
+        $exec->branches()->attach($this->branch->id);
+
+        $execComponent = Livewire::actingAs($exec)
+            ->test(OperationsDashboard::class)
+            ->call('setTab', 'renewals')
+            ->assertDontSee('<th style="padding: 0.625rem 0.5rem;">Monthly Rent</th>', false)
+            ->assertDontSee('<td style="padding: 0.625rem 0.5rem; font-weight: 700; color: #0f172a;">', false);
+
+        $this->assertFalse($execComponent->instance()->canViewLeaseRent());
     }
 }

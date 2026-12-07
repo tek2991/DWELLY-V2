@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Operations\MaintenanceRequestResource\Schemas;
 
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
@@ -151,16 +152,21 @@ class MaintenanceRequestForm
                                         ->disabled(fn ($record) => (bool) ($record && $record->isLocked()))
                                         ->columnSpanFull(),
 
-                                    Select::make('priority')
-                                        ->label('Priority')
-                                        ->options([
-                                            'low' => '🟢 Low',
-                                            'medium' => '🟡 Medium',
-                                            'high' => '🟠 High',
-                                            'emergency' => '🔴 Emergency',
-                                        ])
-                                        ->default('medium')
+                                    Select::make('severity')
+                                        ->label('Severity')
+                                        ->options(MaintenanceSeverity::class)
+                                        ->default(MaintenanceSeverity::MEDIUM->value)
                                         ->required()
+                                        ->disabled(fn ($record) => (bool) ($record && $record->isLocked())),
+
+                                    TextInput::make('recommended_days')
+                                        ->label('Recommended Days')
+                                        ->numeric()
+                                        ->minValue(1)
+                                        ->maxValue(365)
+                                        ->suffix('days')
+                                        ->placeholder('e.g. 5')
+                                        ->helperText('Target number of days to complete this request.')
                                         ->disabled(fn ($record) => (bool) ($record && $record->isLocked())),
 
                                     Select::make('reporter_type')
@@ -568,8 +574,7 @@ class MaintenanceRequestForm
                                 ->visible(fn (Get $get) => (bool) $get('is_direct_vendor')
                                     && (auth()->user()?->can('maintenance.sign_off')
                                         || auth()->user()?->can('maintenance.fault.attribute')
-                                        || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])
-                                        || (bool) auth()->user()?->roles->isEmpty()))
+                                        || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
                                 ->columns(2)
                                 ->schema([
                                     Placeholder::make('direct_settlement_notice')
@@ -609,7 +614,7 @@ class MaintenanceRequestForm
                                     Placeholder::make('status_header_badge')
                                         ->label('Operational Status')
                                         ->content(function ($record) {
-                                            $status = $record?->status ?? MaintenanceStatus::SUBMITTED;
+                                            $status = $record?->status ?? MaintenanceStatus::CREATED;
                                             $label = e($status->getLabel());
                                             $lockedBadge = ($record && $record->isLocked())
                                                 ? ' <span style="display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 700; background: rgba(128, 128, 128, 0.15); color: #374151; border: 1px solid rgba(128, 128, 128, 0.3);">🔒 Locked</span>'
@@ -653,8 +658,8 @@ class MaintenanceRequestForm
                                         ->preload()
                                         ->nullable()
                                         ->default(auth()->id())
-                                        ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
-                                        ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || auth()->user()?->roles->isEmpty()))
+                                        ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
+                                        ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
                                         ->helperText('Field staff responsible for coordinating and inspecting this ticket.'),
                                 ]),
 

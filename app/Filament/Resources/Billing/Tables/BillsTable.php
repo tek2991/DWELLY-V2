@@ -134,7 +134,7 @@ class BillsTable
                         ->requiresConfirmation()
                         ->modalHeading(fn (Bill $record) => "Post Bill {$record->bill_number}")
                         ->modalDescription('Are you sure you want to approve and post this draft bill into the General Ledger?')
-                        ->visible(fn (Bill $record) => $record->status === BillStatus::Draft && (auth()->user()?->can('billing.bill.approve') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
+                        ->visible(fn (Bill $record) => $record->status === BillStatus::Draft && (auth()->user()?->can('billing.bill.approve') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
                         ->action(function (Bill $record) {
                             try {
                                 app(BillService::class)->post($record);
@@ -156,7 +156,7 @@ class BillsTable
                         ->label('Record Payment')
                         ->icon('heroicon-o-banknotes')
                         ->color('success')
-                        ->visible(fn (Bill $record) => $record->balance_due > 0 && $record->status !== BillStatus::Draft && (auth()->user()?->can('billing.bill.pay') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
+                        ->visible(fn (Bill $record) => $record->balance_due > 0 && $record->status !== BillStatus::Draft && (auth()->user()?->can('billing.bill.pay') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
                         ->fillForm(function (Bill $record): array {
                             return [
                                 'amount' => $record->balance_due,

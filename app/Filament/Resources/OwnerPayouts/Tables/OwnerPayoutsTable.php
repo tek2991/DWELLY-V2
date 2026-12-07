@@ -101,7 +101,7 @@ class OwnerPayoutsTable
             //         ->label('Generate Owner Payout')
             //         ->icon('heroicon-o-banknotes')
             //         ->color('primary')
-            //         ->visible(fn (): bool => auth()->user()?->can('payout.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+            //         ->visible(fn (): bool => auth()->user()?->can('payout.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))
             //         ->modalHeading('Generate Single Owner Payout')
             //         ->modalWidth(Width::FourExtraLarge)
             //         ->modalDescription('Review the billing period, gross rent, management fee, and advance deductions before disbursing.')
@@ -276,7 +276,7 @@ class OwnerPayoutsTable
             //                 ->columnSpanFull(),
             //         ])
             //         ->action(function (array $data) {
-            //             abort_unless(auth()->user()?->can('payout.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty(), 403, 'Unauthorized to disburse owner payouts.');
+            //             abort_unless(auth()->user()?->can('payout.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']), 403, 'Unauthorized to disburse owner payouts.');
 
             //             $property = Property::findOrFail($data['property_id']);
             //             $payout = app(ProcessOwnerPayoutAction::class)->execute(
@@ -308,7 +308,7 @@ class OwnerPayoutsTable
                         ->label('Owner Monthly Report (PDF)')
                         ->icon('heroicon-o-document-chart-bar')
                         ->color('success')
-                        ->visible(fn(): bool => auth()->user()?->can('payout.statement.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Supply Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                        ->visible(fn(): bool => auth()->user()?->can('payout.statement.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Supply Manager', 'Accountant']))
                         ->modalHeading(fn(OwnerPayout $record) => "Owner Monthly Performance & Payout Report - {$record->property?->building_name}")
                         ->modalWidth(Width::SevenExtraLarge)
                         ->modalContent(fn(OwnerPayout $record) => view('components.payout-pdf-modal', ['payout' => $record]))

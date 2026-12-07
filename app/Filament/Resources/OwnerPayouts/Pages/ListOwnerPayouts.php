@@ -19,7 +19,7 @@ class ListOwnerPayouts extends ListRecords
                 ->icon('heroicon-o-sparkles')
                 ->color('primary')
                 ->visible(fn (): bool => BulkGenerateOwnerPayouts::canAccess()
-                    && (auth()->user()?->can('payout.bulk.generate') || auth()->user()?->can('payout.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
+                    && (auth()->user()?->can('payout.bulk.generate') || auth()->user()?->can('payout.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
                 ->url(BulkGenerateOwnerPayouts::getUrl()),
         ];
     }

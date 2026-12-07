@@ -35,8 +35,8 @@ class MaintenanceQuotationService
 
             $request->syncQuotationTotals();
 
-            if (in_array($request->status, [MaintenanceStatus::DRAFT, MaintenanceStatus::SUBMITTED])) {
-                $request->update(['status' => MaintenanceStatus::VENDOR_ASSIGNED]);
+            if (in_array($request->status, [MaintenanceStatus::DRAFT, MaintenanceStatus::CREATED, MaintenanceStatus::REPAIR_ITEMS_ADDED, MaintenanceStatus::VENDOR_ASSIGNED])) {
+                $request->update(['status' => MaintenanceStatus::VENDOR_QUOTES_COLLECTION]);
             }
 
             return $quote;

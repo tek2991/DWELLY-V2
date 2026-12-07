@@ -45,7 +45,8 @@ class MaintenanceRequestsRelationManager extends RelationManager
                     ->label('Title')
                     ->searchable(),
 
-                TextColumn::make('priority')
+                TextColumn::make('severity')
+                    ->label('Severity')
                     ->badge(),
 
                 TextColumn::make('status')

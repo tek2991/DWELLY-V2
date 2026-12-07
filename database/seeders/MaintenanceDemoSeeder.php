@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Maintenance\Models\MaintenanceClientQuote;
@@ -38,8 +38,8 @@ class MaintenanceDemoSeeder extends Seeder
             'ticket_number' => MaintenanceRequest::generateTicketNumber(),
             'property_id' => $prop1->id,
             'title' => 'Wall Seepage and Master Bathroom Woodwork Repair',
-            'status' => MaintenanceStatus::SUBMITTED,
-            'priority' => MaintenancePriority::HIGH,
+            'status' => MaintenanceStatus::CREATED,
+            'severity' => MaintenanceSeverity::HIGH,
             'payer_type' => PayerType::OWNER,
             'description' => 'Tenant reported persistent wall seepage in the hallway and moisture damage on the master bathroom vanity cabinet.',
         ]);
@@ -112,8 +112,8 @@ class MaintenanceDemoSeeder extends Seeder
             'ticket_number' => MaintenanceRequest::generateTicketNumber(),
             'property_id' => $prop2->id,
             'title' => 'Geyser Sparking and Kitchen Sink Drain Blockage',
-            'status' => MaintenanceStatus::SUBMITTED,
-            'priority' => MaintenancePriority::HIGH,
+            'status' => MaintenanceStatus::CREATED,
+            'severity' => MaintenanceSeverity::HIGH,
             'payer_type' => PayerType::OWNER,
             'description' => '16A Geyser switch is sparking when turned on, and kitchen sink pipe is leaking.',
         ]);

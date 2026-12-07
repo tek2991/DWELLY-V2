@@ -22,9 +22,6 @@ class RolePolicy
             return true;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         // Strictly forbidden for all non-owner roles
         return false;
@@ -69,9 +66,6 @@ class RolePolicy
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('admin.roles.delete')
             || $user->hasRole(RoleName::BUSINESS_OWNER);

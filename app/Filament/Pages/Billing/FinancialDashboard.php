@@ -38,9 +38,6 @@ class FinancialDashboard extends Page
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         // Allowed: Business Owner, City Manager, Accountant
         // Forbidden: Operations Manager, Operations Executive, Demand Manager, Supply Manager

@@ -23,7 +23,7 @@ class ListInvoices extends ListRecords
                 ->label('Bulk Generate Rent')
                 ->icon('heroicon-o-sparkles')
                 ->color('primary')
-                ->visible(fn (): bool => auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                ->visible(fn (): bool => auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))
                 ->url(BulkGenerateMonthlyRent::getUrl()),
         ];
     }

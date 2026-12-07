@@ -77,7 +77,7 @@ class FinancialOperationsHub extends Page
                 ->label('Bulk Generate Rent')
                 ->icon('heroicon-o-sparkles')
                 ->color('warning')
-                ->visible(fn (): bool => auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                ->visible(fn (): bool => auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))
                 ->url(fn (): string => BulkGenerateMonthlyRent::getUrl()),
 
             ActionGroup::make([
@@ -90,7 +90,7 @@ class FinancialOperationsHub extends Page
                 ->label('Record / Settle')
                 ->icon('heroicon-m-plus-circle')
                 ->color('primary')
-                ->visible(fn (): bool => auth()->user()?->can('billing.receipt.record') || auth()->user()?->can('billing.bill.pay') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                ->visible(fn (): bool => auth()->user()?->can('billing.receipt.record') || auth()->user()?->can('billing.bill.pay') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))
                 ->button(),
         ];
     }
@@ -102,9 +102,6 @@ class FinancialOperationsHub extends Page
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         // Allowed: Business Owner, Accountant, City Manager, Operations Manager (read-only receivables)
         // Forbidden: Operations Executive, Demand Manager, Supply Manager
@@ -121,8 +118,7 @@ class FinancialOperationsHub extends Page
         }
 
         return $user->can('billing.deposit.record')
-            || $user->hasAnyRole(['Business Owner', 'Accountant'])
-            || $user->roles->isEmpty();
+            || $user->hasAnyRole(['Business Owner', 'Accountant']);
     }
 
     public function canSettleDeposit(): bool
@@ -134,8 +130,7 @@ class FinancialOperationsHub extends Page
 
         return $user->can('deboarding.refund.disburse')
             || $user->can('billing.deposit.record')
-            || $user->hasAnyRole(['Business Owner', 'Accountant'])
-            || $user->roles->isEmpty();
+            || $user->hasAnyRole(['Business Owner', 'Accountant']);
     }
 
     public function canRecordReceipt(): bool
@@ -146,8 +141,7 @@ class FinancialOperationsHub extends Page
         }
 
         return $user->can('billing.receipt.record')
-            || $user->hasAnyRole(['Business Owner', 'Accountant'])
-            || $user->roles->isEmpty();
+            || $user->hasAnyRole(['Business Owner', 'Accountant']);
     }
 
     public function canPayBill(): bool
@@ -158,8 +152,7 @@ class FinancialOperationsHub extends Page
         }
 
         return $user->can('billing.bill.pay')
-            || $user->hasAnyRole(['Business Owner', 'Accountant'])
-            || $user->roles->isEmpty();
+            || $user->hasAnyRole(['Business Owner', 'Accountant']);
     }
 
     public function setTab(string $tab): void

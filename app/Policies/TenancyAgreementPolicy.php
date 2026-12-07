@@ -31,9 +31,6 @@ class TenancyAgreementPolicy
         }
 
         // 4. Backward-compatibility for unassigned users in legacy test factories
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return null;
     }

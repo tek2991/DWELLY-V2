@@ -57,7 +57,7 @@ class BranchResource extends Resource
         $query = parent::getEloquentQuery();
         $user = auth()->user();
 
-        if (! $user || $user->hasRole('Business Owner') || $user->roles->isEmpty()) {
+        if (! $user || $user->hasRole('Business Owner')) {
             return $query;
         }
 

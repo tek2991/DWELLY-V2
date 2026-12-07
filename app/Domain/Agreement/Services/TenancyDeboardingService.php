@@ -11,7 +11,7 @@ use App\Domain\Audit\Models\Audit;
 use App\Domain\Audit\Services\AuditReviewService;
 use App\Domain\Audit\Services\AuditSnapshotService;
 use App\Domain\Finance\Services\SecurityDepositService;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
@@ -138,7 +138,7 @@ class TenancyDeboardingService
             $property = $deboarding->property;
             $agreement = $deboarding->tenancyAgreement;
 
-            $priority = $data['priority'] ?? MaintenancePriority::MEDIUM;
+            $severity = $data['severity'] ?? $data['priority'] ?? MaintenanceSeverity::MEDIUM;
             $payerType = $data['payer_type'] ?? PayerType::TENANT;
             $estimatedCost = (float) ($data['estimated_cost'] ?? $data['total_cost'] ?? 0.00);
             $tenantAmount = (float) ($data['tenant_amount'] ?? ($payerType === PayerType::TENANT || $payerType === 'tenant' ? $estimatedCost : 0.00));
@@ -153,8 +153,8 @@ class TenancyDeboardingService
                 'assigned_inspector_id' => $data['assigned_inspector_id'] ?? auth()->id(),
                 'title' => $data['title'] ?? "Move-Out Repairs for {$property?->code}",
                 'description' => $data['description'] ?? 'Repairs and damage resolution identified during Exit Deboarding Audit.',
-                'priority' => $priority,
-                'status' => MaintenanceStatus::SUBMITTED,
+                'severity' => $severity,
+                'status' => MaintenanceStatus::CREATED,
                 'payer_type' => $payerType,
                 'total_cost' => $estimatedCost,
                 'tenant_amount' => $tenantAmount,

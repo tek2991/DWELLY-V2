@@ -7,7 +7,7 @@ use App\Domain\Agreement\Models\TenancyAgreement;
 use App\Domain\Agreement\Models\TenantDeboarding;
 use App\Domain\Agreement\Services\TenancyDeboardingService;
 use App\Domain\Audit\Enums\AuditStatus;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Filament\Resources\Operations\AuditResource;
 use App\Filament\Resources\Operations\MaintenanceRequestResource;
@@ -261,7 +261,7 @@ class TenantDeboardingForm
                             ->label('Raise Maintenance Request')
                             ->icon('heroicon-o-wrench-screwdriver')
                             ->color('warning')
-                            ->visible(fn () => auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (auth()->user() && auth()->user()->roles->isEmpty()))
+                            ->visible(fn () => auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']))
                             ->disabled(fn (?TenantDeboarding $record) => (bool) ($record && $record->status === DeboardingStatus::COMPLETED))
                             ->modalHeading('Raise Maintenance Request for Exit Damages')
                             ->modalDescription('Create a new maintenance request directly linked to this deboarding process.')
@@ -279,10 +279,10 @@ class TenantDeboardingForm
 
                                 Grid::make(3)
                                     ->schema([
-                                        Select::make('priority')
-                                            ->label('Priority')
-                                            ->options(MaintenancePriority::class)
-                                            ->default(MaintenancePriority::MEDIUM)
+                                        Select::make('severity')
+                                            ->label('Severity')
+                                            ->options(MaintenanceSeverity::class)
+                                            ->default(MaintenanceSeverity::MEDIUM)
                                             ->required(),
 
                                         Select::make('payer_type')
@@ -374,7 +374,7 @@ class TenantDeboardingForm
                                 $rows = '';
                                 foreach ($requests as $m) {
                                     $mUrl = MaintenanceRequestResource::getUrl('edit', ['record' => $m->id]);
-                                    $pLabel = $m->priority instanceof MaintenancePriority ? $m->priority->getLabel() : (string) $m->priority;
+                                    $pLabel = $m->severity instanceof MaintenanceSeverity ? $m->severity->getLabel() : (string) $m->severity;
                                     $sLabel = $m->status instanceof MaintenanceStatus ? $m->status->getLabel() : (string) $m->status;
 
                                     $rows .= '<tr style="border-bottom: 1px solid #f1f5f9;">'.
@@ -610,8 +610,8 @@ class TenantDeboardingForm
                                         'settled' => 'Fully Settled / Closed',
                                     ])
                                     ->default('pending')
-                                    ->disabled(fn () => ! (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (auth()->user() && auth()->user()->roles->isEmpty())))
-                                    ->dehydrated(fn () => (bool) (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (auth()->user() && auth()->user()->roles->isEmpty())))
+                                    ->disabled(fn () => ! (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
+                                    ->dehydrated(fn () => (bool) (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
                                     ->required(),
 
                                 Select::make('refund_payment_mode')
@@ -623,16 +623,16 @@ class TenantDeboardingForm
                                         'Cash' => 'Cash',
                                         'Adjusted against Outstanding' => 'Adjusted against Outstanding',
                                     ])
-                                    ->disabled(fn () => ! (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (auth()->user() && auth()->user()->roles->isEmpty()))),
+                                    ->disabled(fn () => ! (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))),
 
                                 TextInput::make('refund_transaction_reference')
                                     ->label('Transaction Reference / UTR No.')
                                     ->placeholder('e.g. UTR123456789 / Cheque No.')
-                                    ->disabled(fn () => ! (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (auth()->user() && auth()->user()->roles->isEmpty()))),
+                                    ->disabled(fn () => ! (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))),
 
                                 DateTimePicker::make('refunded_at')
                                     ->label('Refund Disbursed At')
-                                    ->disabled(fn () => ! (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (auth()->user() && auth()->user()->roles->isEmpty()))),
+                                    ->disabled(fn () => ! (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))),
                             ]),
 
                         SpatieMediaLibraryFileUpload::make('refund_payment_proofs')
@@ -641,7 +641,7 @@ class TenantDeboardingForm
                             ->multiple()
                             ->downloadable()
                             ->openable()
-                            ->disabled(fn () => ! (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (auth()->user() && auth()->user()->roles->isEmpty())))
+                            ->disabled(fn () => ! (auth()->user()?->can('deboarding.refund.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
                             ->columnSpanFull(),
                     ]),
             ]);

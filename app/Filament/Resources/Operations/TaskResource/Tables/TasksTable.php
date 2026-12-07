@@ -158,8 +158,8 @@ class TasksTable
                     ->label('Assign')
                     ->icon('heroicon-m-user-plus')
                     ->color('info')
-                    ->visible(fn (): bool => auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty())
-                    ->authorize(fn (): bool => auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty())
+                    ->visible(fn (): bool => auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']))
+                    ->authorize(fn (): bool => auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']))
                     ->form([
                         Select::make('assigned_to_id')
                             ->label('Assign to Staff Member')

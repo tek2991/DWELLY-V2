@@ -81,7 +81,7 @@ class DashboardQuickActionsWidget extends Widget
         }
 
         if (\App\Filament\Pages\Billing\BulkGenerateMonthlyRent::canAccess()
-            && ($user?->can('billing.rent.generate') || $user?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) $user?->roles->isEmpty())) {
+            && ($user?->can('billing.rent.generate') || $user?->hasAnyRole(['Business Owner', 'Accountant']))) {
             $actions[] = [
                 'label' => 'Generate Rent',
                 'description' => 'Monthly billing cycle',
@@ -94,7 +94,7 @@ class DashboardQuickActionsWidget extends Widget
         }
 
         if (\App\Filament\Pages\Billing\BulkGenerateOwnerPayouts::canAccess()
-            && ($user?->can('payout.bulk.generate') || $user?->can('payout.disburse') || $user?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) $user?->roles->isEmpty())) {
+            && ($user?->can('payout.bulk.generate') || $user?->can('payout.disburse') || $user?->hasAnyRole(['Business Owner', 'Accountant']))) {
             $actions[] = [
                 'label' => 'Disburse Payouts',
                 'description' => 'Batch owner transfer',

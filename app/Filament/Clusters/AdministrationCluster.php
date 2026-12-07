@@ -24,9 +24,6 @@ class AdministrationCluster extends Cluster
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('admin.users.viewAny')
             || $user->can('admin.audit_logs.viewAny')

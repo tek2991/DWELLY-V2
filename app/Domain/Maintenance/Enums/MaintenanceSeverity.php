@@ -2,7 +2,7 @@
 
 namespace App\Domain\Maintenance\Enums;
 
-enum MaintenancePriority: string
+enum MaintenanceSeverity: string
 {
     case LOW = 'low';
     case MEDIUM = 'medium';

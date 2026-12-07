@@ -30,9 +30,6 @@ class EditTenantDeboarding extends EditRecord
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         if ($user->hasRole('Supply Manager') && ! $user->hasRole('Business Owner')) {
             return false;

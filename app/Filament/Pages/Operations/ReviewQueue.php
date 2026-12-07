@@ -39,9 +39,6 @@ class ReviewQueue extends Page implements HasTable
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         // 4-Eyes Gate: Operations Executives CANNOT access the Audit Review Queue
         if ($user->hasRole('Operations Executive') && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])) {

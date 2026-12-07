@@ -36,7 +36,7 @@ class MaintenanceWorkOrderAgreedCostTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Plumbing and Electrical Multiple Defects',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 

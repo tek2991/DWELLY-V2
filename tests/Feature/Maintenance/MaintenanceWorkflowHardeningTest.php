@@ -5,7 +5,7 @@ namespace Tests\Feature\Maintenance;
 use App\Domain\Agreement\Models\TenancyAgreement;
 use App\Domain\Agreement\Models\TenancyRole;
 use App\Domain\Auth\Enums\RoleName;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Maintenance\Models\MaintenanceClientQuote;
@@ -177,7 +177,7 @@ class MaintenanceWorkflowHardeningTest extends TestCase
         $this->assertNotNull($ticket);
         $this->assertNull($ticket->payer_type);
         $this->assertFalse((bool) $ticket->is_direct_vendor);
-        $this->assertEquals(MaintenanceStatus::SUBMITTED, $ticket->status);
+        $this->assertEquals(MaintenanceStatus::CREATED, $ticket->status);
 
         // No broken blank placeholder item is created automatically
         $this->assertCount(0, $ticket->items);
@@ -192,7 +192,7 @@ class MaintenanceWorkflowHardeningTest extends TestCase
             'tenant_id' => $this->tenantParty->id,
             'title' => 'Kitchen Pipe Leak',
             'description' => 'Under-sink leak.',
-            'priority' => MaintenancePriority::HIGH,
+            'severity' => MaintenanceSeverity::HIGH,
             'status' => MaintenanceStatus::WORK_COMPLETED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
@@ -231,8 +231,8 @@ class MaintenanceWorkflowHardeningTest extends TestCase
             'owner_id' => $this->ownerParty->id,
             'title' => 'Unlocked Ticket Tamper Check',
             'description' => 'Check fault attribution guard.',
-            'priority' => MaintenancePriority::MEDIUM,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::MEDIUM,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -338,7 +338,7 @@ class MaintenanceWorkflowHardeningTest extends TestCase
             'property_id' => $this->property->id,
             'owner_id' => $this->ownerParty->id,
             'title' => 'Main Door Lock Repair',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 
@@ -508,7 +508,7 @@ class MaintenanceWorkflowHardeningTest extends TestCase
             'property_id' => $this->property->id,
             'owner_id' => $this->ownerParty->id,
             'title' => 'Bathroom Tile Grouting',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 
@@ -532,9 +532,9 @@ class MaintenanceWorkflowHardeningTest extends TestCase
         $this->assertDatabaseMissing('maintenance_request_items', ['id' => $item->id]);
 
         // Status transition guards
-        $this->assertTrue(MaintenanceStatus::SUBMITTED->canTransitionTo(MaintenanceStatus::IN_PROGRESS));
+        $this->assertTrue(MaintenanceStatus::CREATED->canTransitionTo(MaintenanceStatus::IN_PROGRESS));
         $this->assertTrue(MaintenanceStatus::WORK_COMPLETED->canTransitionTo(MaintenanceStatus::CLOSED));
-        $this->assertFalse(MaintenanceStatus::CLOSED->canTransitionTo(MaintenanceStatus::SUBMITTED));
+        $this->assertFalse(MaintenanceStatus::CLOSED->canTransitionTo(MaintenanceStatus::CREATED));
         $this->assertFalse(MaintenanceStatus::CANCELLED->canTransitionTo(MaintenanceStatus::IN_PROGRESS));
     }
 }

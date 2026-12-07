@@ -33,9 +33,6 @@ class TaskResource extends Resource
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('task.access')
             || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Operations Executive']);
@@ -58,9 +55,6 @@ class TaskResource extends Resource
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
     }
@@ -72,9 +66,6 @@ class TaskResource extends Resource
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
     }

@@ -5,11 +5,14 @@ namespace App\Domain\Maintenance\Enums;
 enum MaintenanceStatus: string
 {
     case DRAFT = 'draft';
-    case SUBMITTED = 'submitted';
+    case CREATED = 'created';
+    case REPAIR_ITEMS_ADDED = 'repair_items_added';
     case VENDOR_ASSIGNED = 'vendor_assigned';
+    case VENDOR_QUOTES_COLLECTION = 'vendor_quotes_collection';
     case QUOTED = 'quoted';
     case QUOTATION_PENDING = 'quotation_pending';
     case QUOTATION_APPROVED = 'quotation_approved';
+    case WORK_ORDER_ISSUED = 'work_order_issued';
     case IN_PROGRESS = 'in_progress';
     case WORK_COMPLETED = 'work_completed';
     case AUDIT_PENDING = 'audit_pending';
@@ -23,10 +26,14 @@ enum MaintenanceStatus: string
     {
         return match ($this) {
             self::DRAFT => 'Draft',
-            self::SUBMITTED => 'Submitted',
+            self::CREATED => 'Created',
+            self::REPAIR_ITEMS_ADDED => 'Repair Items Added',
             self::VENDOR_ASSIGNED => 'Vendor Assigned',
-            self::QUOTED, self::QUOTATION_PENDING => 'Quotation Pending Approval',
-            self::QUOTATION_APPROVED => 'Quotation Approved',
+            self::VENDOR_QUOTES_COLLECTION => 'Vendor Quotes Collection',
+            self::QUOTED => 'Quotation Drafted',
+            self::QUOTATION_PENDING => 'Client Quotation Pending Approval',
+            self::QUOTATION_APPROVED => 'Client Quotation Approved',
+            self::WORK_ORDER_ISSUED => 'Work Order Issued',
             self::IN_PROGRESS => 'Repair In Progress',
             self::WORK_COMPLETED => 'Work Completed',
             self::AUDIT_PENDING => 'Audit Pending',
@@ -42,9 +49,10 @@ enum MaintenanceStatus: string
     {
         return match ($this) {
             self::DRAFT => 'gray',
-            self::SUBMITTED => 'info',
-            self::VENDOR_ASSIGNED, self::QUOTED, self::QUOTATION_PENDING => 'warning',
+            self::CREATED, self::REPAIR_ITEMS_ADDED => 'info',
+            self::VENDOR_ASSIGNED, self::VENDOR_QUOTES_COLLECTION, self::QUOTED, self::QUOTATION_PENDING => 'warning',
             self::QUOTATION_APPROVED => 'info',
+            self::WORK_ORDER_ISSUED => 'indigo',
             self::IN_PROGRESS => 'primary',
             self::WORK_COMPLETED => 'teal',
             self::AUDIT_PENDING => 'purple',
@@ -65,18 +73,36 @@ enum MaintenanceStatus: string
         return match ($this) {
             self::DRAFT => [
                 self::DRAFT,
-                self::SUBMITTED,
+                self::CREATED,
+                self::REPAIR_ITEMS_ADDED,
                 self::VENDOR_ASSIGNED,
+                self::VENDOR_QUOTES_COLLECTION,
                 self::QUOTED,
                 self::QUOTATION_PENDING,
                 self::CANCELLED,
             ],
-            self::SUBMITTED => [
-                self::SUBMITTED,
+            self::CREATED => [
+                self::CREATED,
+                self::REPAIR_ITEMS_ADDED,
                 self::VENDOR_ASSIGNED,
+                self::VENDOR_QUOTES_COLLECTION,
                 self::QUOTED,
                 self::QUOTATION_PENDING,
                 self::QUOTATION_APPROVED,
+                self::WORK_ORDER_ISSUED,
+                self::IN_PROGRESS,
+                self::AUDIT_PENDING,
+                self::WORK_COMPLETED,
+                self::CANCELLED,
+            ],
+            self::REPAIR_ITEMS_ADDED => [
+                self::REPAIR_ITEMS_ADDED,
+                self::VENDOR_ASSIGNED,
+                self::VENDOR_QUOTES_COLLECTION,
+                self::QUOTED,
+                self::QUOTATION_PENDING,
+                self::QUOTATION_APPROVED,
+                self::WORK_ORDER_ISSUED,
                 self::IN_PROGRESS,
                 self::AUDIT_PENDING,
                 self::WORK_COMPLETED,
@@ -84,34 +110,59 @@ enum MaintenanceStatus: string
             ],
             self::VENDOR_ASSIGNED => [
                 self::VENDOR_ASSIGNED,
+                self::VENDOR_QUOTES_COLLECTION,
                 self::QUOTED,
                 self::QUOTATION_PENDING,
                 self::QUOTATION_APPROVED,
+                self::WORK_ORDER_ISSUED,
                 self::IN_PROGRESS,
                 self::AUDIT_PENDING,
                 self::WORK_COMPLETED,
                 self::CANCELLED,
             ],
-            self::QUOTED => [
-                self::SUBMITTED,
-                self::VENDOR_ASSIGNED,
+            self::VENDOR_QUOTES_COLLECTION => [
+                self::VENDOR_QUOTES_COLLECTION,
                 self::QUOTED,
                 self::QUOTATION_PENDING,
                 self::QUOTATION_APPROVED,
+                self::WORK_ORDER_ISSUED,
+                self::IN_PROGRESS,
+                self::WORK_COMPLETED,
+                self::CANCELLED,
+            ],
+            self::QUOTED => [
+                self::CREATED,
+                self::REPAIR_ITEMS_ADDED,
+                self::VENDOR_ASSIGNED,
+                self::VENDOR_QUOTES_COLLECTION,
+                self::QUOTED,
+                self::QUOTATION_PENDING,
+                self::QUOTATION_APPROVED,
+                self::WORK_ORDER_ISSUED,
                 self::IN_PROGRESS,
                 self::WORK_COMPLETED,
                 self::CANCELLED,
             ],
             self::QUOTATION_PENDING => [
-                self::SUBMITTED,
+                self::CREATED,
+                self::VENDOR_QUOTES_COLLECTION,
                 self::QUOTATION_PENDING,
                 self::QUOTATION_APPROVED,
+                self::WORK_ORDER_ISSUED,
                 self::IN_PROGRESS,
                 self::CANCELLED,
             ],
             self::QUOTATION_APPROVED => [
-                self::SUBMITTED,
+                self::CREATED,
                 self::QUOTATION_APPROVED,
+                self::WORK_ORDER_ISSUED,
+                self::IN_PROGRESS,
+                self::AUDIT_PENDING,
+                self::WORK_COMPLETED,
+                self::CANCELLED,
+            ],
+            self::WORK_ORDER_ISSUED => [
+                self::WORK_ORDER_ISSUED,
                 self::IN_PROGRESS,
                 self::AUDIT_PENDING,
                 self::WORK_COMPLETED,

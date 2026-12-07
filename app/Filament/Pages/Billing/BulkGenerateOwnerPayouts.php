@@ -85,9 +85,6 @@ class BulkGenerateOwnerPayouts extends Page
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         // Allowed: Business Owner, Accountant, City Manager (preview summary)
         // Forbidden: Operations Executive, Operations Manager, Demand Manager, Supply Manager
@@ -296,7 +293,7 @@ class BulkGenerateOwnerPayouts extends Page
      */
     public function disburseSelected(): void
     {
-        abort_unless(auth()->user()?->can('payout.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty(), 403, 'Unauthorized to disburse owner payouts.');
+        abort_unless(auth()->user()?->can('payout.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']), 403, 'Unauthorized to disburse owner payouts.');
 
         $selectedSummary = $this->getSelectedSummary();
         if ($selectedSummary['count'] === 0) {
@@ -356,7 +353,7 @@ class BulkGenerateOwnerPayouts extends Page
      */
     public function disburseSingleProperty(string $propertyId): void
     {
-        abort_unless(auth()->user()?->can('payout.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty(), 403, 'Unauthorized to disburse owner payouts.');
+        abort_unless(auth()->user()?->can('payout.disburse') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']), 403, 'Unauthorized to disburse owner payouts.');
 
         $service = app(OwnerPayoutService::class);
         $options = [
@@ -410,7 +407,7 @@ class BulkGenerateOwnerPayouts extends Page
      */
     public function savePayoutAdjustment(string $propertyId, array $data): void
     {
-        abort_unless(auth()->user()?->can('payout.bulk.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']) || (bool) auth()->user()?->roles->isEmpty(), 403, 'Unauthorized to adjust owner payouts.');
+        abort_unless(auth()->user()?->can('payout.bulk.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']), 403, 'Unauthorized to adjust owner payouts.');
 
         $property = Property::find($propertyId);
         if (! $property) {
@@ -450,7 +447,7 @@ class BulkGenerateOwnerPayouts extends Page
      */
     public function resetPayoutAdjustment(string $propertyId): void
     {
-        abort_unless(auth()->user()?->can('payout.bulk.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']) || (bool) auth()->user()?->roles->isEmpty(), 403, 'Unauthorized to adjust owner payouts.');
+        abort_unless(auth()->user()?->can('payout.bulk.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']), 403, 'Unauthorized to adjust owner payouts.');
 
         $property = Property::find($propertyId);
         if (! $property) {

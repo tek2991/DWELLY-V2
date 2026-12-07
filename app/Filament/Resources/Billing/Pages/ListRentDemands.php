@@ -19,7 +19,7 @@ class ListRentDemands extends ListRecords
                 ->icon('heroicon-o-sparkles')
                 ->color('primary')
                 ->visible(fn (): bool => BulkGenerateMonthlyRent::canAccess()
-                    && (auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
+                    && (auth()->user()?->can('billing.rent.generate') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
                 ->url(BulkGenerateMonthlyRent::getUrl()),
         ];
     }

@@ -89,8 +89,8 @@ class RentDemandsTable
                         ->modalHeading(fn (Invoice $record) => "Post Rent Demand {$record->invoice_number}")
                         ->modalDescription('Are you sure you want to approve and post this draft rent demand into the General Ledger?')
                         ->visible(fn (Invoice $record) => $record->status === InvoiceStatus::Draft
-                            && (auth()->user()?->can('billing.invoice.post') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                        ->authorize(fn () => auth()->user()?->can('billing.invoice.post') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                            && (auth()->user()?->can('billing.invoice.post') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
+                        ->authorize(fn () => auth()->user()?->can('billing.invoice.post') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))
                         ->action(function (Invoice $record) {
                             try {
                                 app(InvoiceService::class)->post($record);
@@ -114,8 +114,8 @@ class RentDemandsTable
                         ->color('success')
                         ->visible(fn (Invoice $record) => $record->balance_due > 0
                             && $record->status !== InvoiceStatus::Draft
-                            && (auth()->user()?->can('billing.receipt.record') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                        ->authorize(fn () => auth()->user()?->can('billing.receipt.record') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                            && (auth()->user()?->can('billing.receipt.record') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
+                        ->authorize(fn () => auth()->user()?->can('billing.receipt.record') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))
                         ->fillForm(function (Invoice $record): array {
                             return [
                                 'amount' => $record->balance_due,
@@ -204,8 +204,8 @@ class RentDemandsTable
                         ->modalDescription('Are you sure you want to cancel this rent demand? This will automatically reverse the General Ledger accounting transactions and return the balance to zero.')
                         ->visible(fn (Invoice $record) => $record->status !== InvoiceStatus::Cancelled
                             && $record->status !== InvoiceStatus::Paid
-                            && (auth()->user()?->can('billing.invoice.cancel') || auth()->user()?->can('billing.invoice.post') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                        ->authorize(fn () => auth()->user()?->can('billing.invoice.cancel') || auth()->user()?->can('billing.invoice.post') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                            && (auth()->user()?->can('billing.invoice.cancel') || auth()->user()?->can('billing.invoice.post') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
+                        ->authorize(fn () => auth()->user()?->can('billing.invoice.cancel') || auth()->user()?->can('billing.invoice.post') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']))
                         ->action(function (Invoice $record, InvoiceService $invoiceService) {
                             $invoiceService->cancel($record);
 

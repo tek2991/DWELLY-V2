@@ -955,7 +955,7 @@ class TenancyAgreementForm
                                             return $val;
                                         }
                                         $user = auth()->user();
-                                        if ($user?->can('property.bank.view_unmasked') || $user?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']) || (bool) $user?->roles->isEmpty()) {
+                                        if ($user?->can('property.bank.view_unmasked') || $user?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager'])) {
                                             return $val;
                                         }
 
@@ -974,7 +974,7 @@ class TenancyAgreementForm
                                             return $val;
                                         }
                                         $user = auth()->user();
-                                        if ($user?->can('property.bank.view_unmasked') || $user?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']) || (bool) $user?->roles->isEmpty()) {
+                                        if ($user?->can('property.bank.view_unmasked') || $user?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager'])) {
                                             return $val;
                                         }
 

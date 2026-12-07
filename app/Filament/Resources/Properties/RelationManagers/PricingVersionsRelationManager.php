@@ -37,8 +37,7 @@ class PricingVersionsRelationManager extends RelationManager
         }
 
         return $user->can('property.financials.manage')
-            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant'])
-            || $user->roles->isEmpty();
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant']);
     }
 
     public function canCreate(): bool

@@ -16,7 +16,7 @@ class CreateMaintenanceRequest extends CreateRecord
         $data['created_by_id'] = auth()->id();
         $data['status'] = ! empty($data['vendor_party_id'])
             ? MaintenanceStatus::VENDOR_ASSIGNED
-            : MaintenanceStatus::SUBMITTED;
+            : MaintenanceStatus::CREATED;
 
         if (! empty($data['vendor_party_id'])) {
             $data['assigned_at'] = now();

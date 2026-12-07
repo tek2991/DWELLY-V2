@@ -127,8 +127,8 @@ class AuditResource extends Resource
                                 ->searchable()
                                 ->preload()
                                 ->required()
-                                ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
-                                ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
+                                ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
+                                ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
                                 ->default(fn () => auth()->id()),
 
                             Forms\Components\Select::make('reviewer_id')
@@ -137,8 +137,8 @@ class AuditResource extends Resource
                                 ->searchable()
                                 ->preload()
                                 ->required()
-                                ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
-                                ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']) || (bool) auth()->user()?->roles->isEmpty()))
+                                ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
+                                ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
                                 ->default(fn () => auth()->id()),
 
                             Forms\Components\DatePicker::make('scheduled_at')

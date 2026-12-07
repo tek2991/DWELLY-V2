@@ -2,6 +2,7 @@
 
 namespace App\Domain\Maintenance\Models;
 
+use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Property\Models\PropertyInventory;
 use App\Domain\Property\Models\PropertyRoom;
 use App\Domain\Property\Models\PropertyUtility;
@@ -49,6 +50,18 @@ class MaintenanceRequestItem extends DomainModel implements HasMedia
         'estimated_cost' => 'decimal:2',
         'actual_cost' => 'decimal:2',
     ];
+
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::created(function ($item) {
+            $request = $item->maintenanceRequest;
+            if ($request && in_array($request->status, [MaintenanceStatus::DRAFT, MaintenanceStatus::CREATED])) {
+                $request->update(['status' => MaintenanceStatus::REPAIR_ITEMS_ADDED]);
+            }
+        });
+    }
 
     public function maintenanceRequest(): BelongsTo
     {

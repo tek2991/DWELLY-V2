@@ -276,7 +276,7 @@
                 </div>
                 <div class="info-row">
                     <span class="info-label">Severity:</span>
-                    <span class="info-value">{{ ucfirst((string)$ticket->severity) }}</span>
+                    <span class="info-value">{{ $ticket->severity instanceof \App\Domain\Maintenance\Enums\MaintenanceSeverity ? ucfirst($ticket->severity->value) : ucfirst((string) $ticket->severity) }}</span>
                 </div>
                 <div class="info-row">
                     <span class="info-label">Defect Scope:</span>

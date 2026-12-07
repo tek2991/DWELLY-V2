@@ -8,7 +8,7 @@ use App\Domain\Agreement\Models\TenantDeboarding;
 use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Enums\AuditType;
 use App\Domain\Audit\Models\Audit;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Models\MaintenanceClientQuote;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
@@ -119,8 +119,8 @@ class FilamentUiGapsTest extends TestCase
             'property_id' => $this->property->id,
             'branch_id' => $this->property->branch_id,
             'title' => 'Pipe Leak',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => 'owner',
             'is_direct_vendor' => false,
             'assigned_inspector_id' => $this->opsExecutive->id,
@@ -158,8 +158,8 @@ class FilamentUiGapsTest extends TestCase
             'property_id' => $this->property->id,
             'branch_id' => $this->property->branch_id,
             'title' => 'AC Repair',
-            'priority' => MaintenancePriority::MEDIUM,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::MEDIUM,
+            'status' => MaintenanceStatus::CREATED,
             'assigned_inspector_id' => $this->opsExecutive->id,
         ]);
 

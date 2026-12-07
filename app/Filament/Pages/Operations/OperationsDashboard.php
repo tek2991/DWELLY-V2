@@ -7,8 +7,10 @@ use App\Domain\Agreement\Models\TenancyAgreement;
 use App\Domain\Agreement\Models\TenantDeboarding;
 use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Models\Audit;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceIntakeStatus;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
+use App\Domain\Maintenance\Models\MaintenanceIntake;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Opportunity\Enums\OpportunityStatus;
 use App\Domain\Opportunity\Models\Opportunity;
@@ -16,6 +18,7 @@ use App\Domain\Property\Models\Property;
 use App\Domain\Task\Enums\TaskStatus;
 use App\Domain\Task\Models\Task;
 use App\Filament\Resources\Operations\AuditResource;
+use App\Filament\Resources\Operations\MaintenanceIntakeResource;
 use App\Filament\Resources\Operations\MaintenanceRequestResource;
 use App\Filament\Resources\Operations\OpportunityResource;
 use App\Filament\Resources\Operations\TaskResource;
@@ -42,7 +45,7 @@ class OperationsDashboard extends Page
 
     protected static ?string $title = 'Operations Command Center';
 
-    public string $activeTab = 'pipeline';
+    public string $activeTab = 'maintenance';
 
     public string $search = '';
 
@@ -55,9 +58,6 @@ class OperationsDashboard extends Page
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->hasAnyRole([
             'Business Owner',
@@ -67,6 +67,24 @@ class OperationsDashboard extends Page
             'Operations Manager',
             'Operations Executive',
         ]);
+    }
+
+    public function canViewLeaseRent(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        return $user->hasAnyRole([
+            'Business Owner',
+            'City Manager',
+            'Supply Manager',
+            'Demand Manager',
+            'Operations Manager',
+            'Accountant',
+            'admin',
+        ]) || $user->can('property.financials.view');
     }
 
     public function setTab(string $tab): void
@@ -117,6 +135,16 @@ class OperationsDashboard extends Page
                 'border_color' => '#fecaca',
                 'url' => MaintenanceRequestResource::getUrl('create'),
             ];
+        } elseif (MaintenanceIntakeResource::canCreate()) {
+            $actions[] = [
+                'label' => 'Report Issue (Intake)',
+                'description' => 'Submit field issue report',
+                'icon' => 'heroicon-m-clipboard-document-list',
+                'color' => '#d97706',
+                'bg_light' => '#fffbeb',
+                'border_color' => '#fde68a',
+                'url' => MaintenanceIntakeResource::getUrl('create'),
+            ];
         }
 
         if (AuditResource::canCreate()) {
@@ -154,7 +182,7 @@ class OperationsDashboard extends Page
             MaintenanceStatus::RESOLVED,
             MaintenanceStatus::CLOSED,
             MaintenanceStatus::CANCELLED,
-        ])->count();
+        ])->count() + MaintenanceIntake::where('status', MaintenanceIntakeStatus::PENDING_REVIEW)->count();
 
         $auditsCount = Audit::whereIn('status', [
             AuditStatus::PENDING_REVIEW,
@@ -191,17 +219,20 @@ class OperationsDashboard extends Page
             ->whereNotNull('end_date')
             ->whereBetween('end_date', [now()->subDays(7), now()->addDays(90)]);
 
-        $criticalCount = (clone $activeExpiring)
-            ->whereBetween('end_date', [now()->subDays(7), now()->addDays(30)])
-            ->count();
+        $criticalQuery = (clone $activeExpiring)
+            ->whereBetween('end_date', [now()->subDays(7), now()->addDays(30)]);
+        $criticalCount = (clone $criticalQuery)->count();
+        $criticalRentAtRisk = (float) (clone $criticalQuery)->sum('rent_amount');
 
-        $upcomingCount = (clone $activeExpiring)
-            ->whereBetween('end_date', [now()->addDays(31), now()->addDays(60)])
-            ->count();
+        $upcomingQuery = (clone $activeExpiring)
+            ->whereBetween('end_date', [now()->addDays(31), now()->addDays(60)]);
+        $upcomingCount = (clone $upcomingQuery)->count();
+        $upcomingRentAtRisk = (float) (clone $upcomingQuery)->sum('rent_amount');
 
-        $pipelineCount = (clone $activeExpiring)
-            ->whereBetween('end_date', [now()->addDays(61), now()->addDays(90)])
-            ->count();
+        $pipelineQuery = (clone $activeExpiring)
+            ->whereBetween('end_date', [now()->addDays(61), now()->addDays(90)]);
+        $pipelineCount = (clone $pipelineQuery)->count();
+        $pipelineRentAtRisk = (float) (clone $pipelineQuery)->sum('rent_amount');
 
         $rentAtRiskTotal = (float) (clone $activeExpiring)->sum('rent_amount');
 
@@ -214,8 +245,11 @@ class OperationsDashboard extends Page
         return [
             'total_expiring' => $activeExpiring->count(),
             'critical_count' => $criticalCount,
+            'critical_rent_at_risk' => $criticalRentAtRisk,
             'upcoming_count' => $upcomingCount,
+            'upcoming_rent_at_risk' => $upcomingRentAtRisk,
             'pipeline_count' => $pipelineCount,
+            'pipeline_rent_at_risk' => $pipelineRentAtRisk,
             'rent_at_risk' => $rentAtRiskTotal,
             'agreements' => $expiringAgreements,
         ];
@@ -284,21 +318,36 @@ class OperationsDashboard extends Page
             MaintenanceStatus::CANCELLED,
         ]);
 
-        $p1Count = (clone $openQuery)->where('priority', MaintenancePriority::EMERGENCY)->count();
-        $p2Count = (clone $openQuery)->where('priority', MaintenancePriority::HIGH)->count();
-        $p3Count = (clone $openQuery)->where('priority', MaintenancePriority::MEDIUM)->count();
-        $p4Count = (clone $openQuery)->where('priority', MaintenancePriority::LOW)->count();
+        $allOpenTickets = (clone $openQuery)->get(['id', 'recommended_days', 'created_at', 'status', 'completed_at', 'resolved_at']);
+
+        $overdueCount = 0;
+        $dueSoonCount = 0;
+        $thisWeekCount = 0;
+        $laterOrUnsetCount = 0;
+
+        foreach ($allOpenTickets as $openTicket) {
+            $days = $openTicket->getDaysRemaining();
+            if ($days === null || $days > 7) {
+                $laterOrUnsetCount++;
+            } elseif ($days < 0) {
+                $overdueCount++;
+            } elseif ($days <= 2) {
+                $dueSoonCount++;
+            } else {
+                $thisWeekCount++;
+            }
+        }
 
         // SLA breached (> 48 hours without resolution)
         $slaBreachedCount = (clone $openQuery)->where('created_at', '<', now()->subHours(48))->count();
 
         // Active tickets list
         $tickets = (clone $openQuery)
-            ->with(['property', 'vendor'])
+            ->with(['property', 'vendor', 'assignedInspector'])
             ->orderByRaw("CASE 
-                WHEN priority = 'emergency' THEN 1 
-                WHEN priority = 'high' THEN 2 
-                WHEN priority = 'medium' THEN 3 
+                WHEN severity = 'emergency' THEN 1 
+                WHEN severity = 'high' THEN 2 
+                WHEN severity = 'medium' THEN 3 
                 ELSE 4 
             END")
             ->latest('created_at')
@@ -317,12 +366,22 @@ class OperationsDashboard extends Page
             ->limit(10)
             ->get();
 
+        $pendingIntakesQuery = MaintenanceIntake::where('status', MaintenanceIntakeStatus::PENDING_REVIEW);
+
+        $pendingIntakes = (clone $pendingIntakesQuery)
+            ->with(['property', 'submittedBy'])
+            ->latest('created_at')
+            ->limit(10)
+            ->get();
+
         return [
             'total_open' => $openQuery->count(),
-            'p1_emergency' => $p1Count,
-            'p2_high' => $p2Count,
-            'p3_medium' => $p3Count,
-            'p4_low' => $p4Count,
+            'pending_intakes_count' => (clone $pendingIntakesQuery)->count(),
+            'pending_intakes' => $pendingIntakes,
+            'overdue_count' => $overdueCount,
+            'due_soon_count' => $dueSoonCount,
+            'this_week_count' => $thisWeekCount,
+            'later_or_unset_count' => $laterOrUnsetCount,
             'sla_breached' => $slaBreachedCount,
             'tickets' => $tickets,
             'tasks' => $tasks,

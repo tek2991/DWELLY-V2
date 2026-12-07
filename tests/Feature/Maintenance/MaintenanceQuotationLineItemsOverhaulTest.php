@@ -83,7 +83,7 @@ class MaintenanceQuotationLineItemsOverhaulTest extends TestCase
         $this->ticket = MaintenanceRequest::create([
             'property_id' => $this->property->id,
             'title' => 'Plumbing and Electrical Issues',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 

@@ -69,8 +69,7 @@ class AuditLogResource extends Resource
 
         return $user->hasRole(RoleName::BUSINESS_OWNER)
             || $user->can('admin.audit_logs.viewAny')
-            || $user->hasAnyRole([RoleName::CITY_MANAGER, RoleName::ACCOUNTANT])
-            || $user->roles->isEmpty();
+            || $user->hasAnyRole([RoleName::CITY_MANAGER, RoleName::ACCOUNTANT]);
     }
 
     public static function canView(Model $record): bool
@@ -83,7 +82,7 @@ class AuditLogResource extends Resource
         $query = parent::getEloquentQuery()->latest('id');
         $user = auth()->user();
 
-        if (! $user || $user->hasRole(RoleName::BUSINESS_OWNER) || $user->roles->isEmpty()) {
+        if (! $user || $user->hasRole(RoleName::BUSINESS_OWNER)) {
             return $query;
         }
 

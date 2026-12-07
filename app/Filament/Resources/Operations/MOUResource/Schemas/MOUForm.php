@@ -623,13 +623,13 @@ class MOUForm
                                                 return $state;
                                             }
                                             $user = auth()->user();
-                                            if ($user?->can('property.bank.view_unmasked') || $user?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']) || (bool) $user?->roles->isEmpty()) {
+                                            if ($user?->can('property.bank.view_unmasked') || $user?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager'])) {
                                                 return $state;
                                             }
 
                                             return str_repeat('•', max(0, strlen((string) $state) - 4)).substr((string) $state, -4);
                                         })
-                                        ->dehydrated(fn ($record) => ! $record || (auth()->user()?->can('property.bank.view_unmasked') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']) || (bool) auth()->user()?->roles->isEmpty()))
+                                        ->dehydrated(fn ($record) => ! $record || (auth()->user()?->can('property.bank.view_unmasked') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager'])))
                                         ->required(),
                                     Select::make('bank_details.account_type')
                                         ->label('Account Type')
@@ -646,13 +646,13 @@ class MOUForm
                                                 return $state;
                                             }
                                             $user = auth()->user();
-                                            if ($user?->can('property.bank.view_unmasked') || $user?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']) || (bool) $user?->roles->isEmpty()) {
+                                            if ($user?->can('property.bank.view_unmasked') || $user?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager'])) {
                                                 return $state;
                                             }
 
                                             return substr((string) $state, 0, 4).str_repeat('•', max(0, strlen((string) $state) - 4));
                                         })
-                                        ->dehydrated(fn ($record) => ! $record || (auth()->user()?->can('property.bank.view_unmasked') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager']) || (bool) auth()->user()?->roles->isEmpty()))
+                                        ->dehydrated(fn ($record) => ! $record || (auth()->user()?->can('property.bank.view_unmasked') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant', 'City Manager'])))
                                         ->required(),
                                     Textarea::make('bank_details.bank_address')
                                         ->label('Bank Branch Address')

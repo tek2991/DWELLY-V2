@@ -7,7 +7,7 @@ use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Enums\AuditType;
 use App\Domain\Audit\Models\Audit;
 use App\Domain\Auth\Enums\RoleName;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Mou\Enums\MouType;
@@ -226,8 +226,8 @@ class WorkflowActionsAuthorizationTest extends TestCase
             'property_id' => $this->property->id,
             'ticket_number' => 'MR-WF-01',
             'title' => 'Leaking Faucet in Kitchen',
-            'status' => MaintenanceStatus::SUBMITTED,
-            'priority' => MaintenancePriority::MEDIUM,
+            'status' => MaintenanceStatus::CREATED,
+            'severity' => MaintenanceSeverity::MEDIUM,
         ]);
 
         // Supply Manager has Chinese Wall against Maintenance

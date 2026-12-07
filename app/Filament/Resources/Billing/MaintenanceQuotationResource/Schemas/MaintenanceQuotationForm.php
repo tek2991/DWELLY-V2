@@ -68,8 +68,8 @@ class MaintenanceQuotationForm
                         ->button()
                         ->size('sm')
                         ->visible(fn ($record) => ! in_array($record?->status, ['approved', 'archived'])
-                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
+                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                         ->action(function ($livewire) {
                             if (method_exists($livewire, 'save')) {
                                 $livewire->save(shouldRedirect: false);
@@ -324,8 +324,8 @@ class MaintenanceQuotationForm
                             ->color('primary')
                             ->button()
                             ->visible(fn ($record) => ! in_array($record?->status, ['approved', 'archived'])
-                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
+                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                             ->action(function ($livewire) {
                                 if (method_exists($livewire, 'save')) {
                                     $livewire->save(shouldRedirect: false);
@@ -355,8 +355,8 @@ class MaintenanceQuotationForm
                             ->color('success')
                             ->button()
                             ->visible(fn ($record) => ! in_array($record?->status, ['approved', 'archived'])
-                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
+                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                             ->action(function ($livewire) {
                                 if (method_exists($livewire, 'save')) {
                                     $livewire->save(shouldRedirect: false);
@@ -396,8 +396,8 @@ class MaintenanceQuotationForm
                         ->modalDescription('This will recalculate the Client Unit Price for all line items based on their Vendor Quoted Rate and the current Margin Markup (%). Any custom values manually entered will be overwritten.')
                         ->modalSubmitActionLabel('Yes, Apply & Overwrite')
                         ->visible(fn ($record) => ! in_array($record?->status, ['approved', 'archived'])
-                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
+                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                         ->action(function (Get $get, Set $set, $livewire) {
                             $marginPct = (float) ($get('margin_percentage') ?? SettingService::get('financials.default_margin_percentage', 10.00));
                             $items = $get('items') ?? [];
@@ -451,8 +451,8 @@ class MaintenanceQuotationForm
                                 })
                                 ->live(debounce: 500)
                                 ->disabled(fn ($record) => in_array($record?->status, ['approved', 'archived'])
-                                    || ! (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                                ->visible(fn () => auth()->user()?->can('maintenance.margin.view') || auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                                    || ! (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
+                                ->visible(fn () => auth()->user()?->can('maintenance.margin.view') || auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                                 ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateQuotationTotals($get, $set))
                                 ->columnSpan(1),
 
@@ -465,8 +465,8 @@ class MaintenanceQuotationForm
                                 ->preload()
                                 ->live()
                                 ->disabled(fn ($record) => in_array($record?->status, ['approved', 'archived'])
-                                    || ! (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                                ->visible(fn () => auth()->user()?->can('maintenance.margin.view') || auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                                    || ! (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
+                                ->visible(fn () => auth()->user()?->can('maintenance.margin.view') || auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                                 ->afterStateUpdated(function ($state, Set $set, Get $get) {
                                     if ($state) {
                                         $tax = \Tek2991\Accounting\Models\Tax::with('components')->find($state);
@@ -491,8 +491,8 @@ class MaintenanceQuotationForm
                                 })
                                 ->live(debounce: 500)
                                 ->disabled(fn ($record) => in_array($record?->status, ['approved', 'archived'])
-                                    || ! (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                                ->visible(fn () => auth()->user()?->can('maintenance.margin.view') || auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                                    || ! (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
+                                ->visible(fn () => auth()->user()?->can('maintenance.margin.view') || auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                                 ->afterStateUpdated(fn (Get $get, Set $set) => static::recalculateQuotationTotals($get, $set))
                                 ->columnSpan(1),
 
@@ -506,8 +506,8 @@ class MaintenanceQuotationForm
                                 })
                                 ->required()
                                 ->disabled(fn ($record) => in_array($record?->status, ['approved', 'archived'])
-                                    || ! (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                                ->visible(fn () => auth()->user()?->can('maintenance.margin.view') || auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                                    || ! (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
+                                ->visible(fn () => auth()->user()?->can('maintenance.margin.view') || auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                                 ->columnSpan(1),
                         ]),
 
@@ -520,7 +520,7 @@ class MaintenanceQuotationForm
                     Placeholder::make('financial_summary_card')
                         ->label('')
                         ->columnSpanFull()
-                        ->visible(fn () => auth()->user()?->can('maintenance.margin.view') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                        ->visible(fn () => auth()->user()?->can('maintenance.margin.view') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                         ->content(function (Get $get, $record) {
                             $itemsState = $get('items');
                             $subtotal = 0.0;
@@ -617,8 +617,8 @@ class MaintenanceQuotationForm
                         ->button()
                         ->size('sm')
                         ->visible(fn ($record) => ! in_array($record?->status, ['approved', 'archived'])
-                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
+                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                         ->action(function ($livewire) {
                             if (method_exists($livewire, 'save')) {
                                 $livewire->save(shouldRedirect: false);
@@ -638,8 +638,8 @@ class MaintenanceQuotationForm
                         ->button()
                         ->size('sm')
                         ->visible(fn ($record) => ! in_array($record?->status, ['approved', 'archived'])
-                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
+                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                         ->requiresConfirmation()
                         ->modalHeading('Sync Line Item Costs with Tab 1?')
                         ->modalDescription('This will update the contractor vendor cost base and vendor assignment for all linked line items using the latest quotes from Tab 1 and recalculate client pricing. Existing custom line descriptions will be preserved.')
@@ -1300,8 +1300,8 @@ class MaintenanceQuotationForm
                             ->color('primary')
                             ->button()
                             ->visible(fn ($record) => ! in_array($record?->status, ['approved', 'archived'])
-                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
+                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                             ->action(function ($livewire) {
                                 if (method_exists($livewire, 'save')) {
                                     $livewire->save(shouldRedirect: false);
@@ -1343,8 +1343,8 @@ class MaintenanceQuotationForm
                             ->color('success')
                             ->button()
                             ->visible(fn ($record) => ! in_array($record?->status, ['approved', 'archived'])
-                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
-                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                            && (auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])))
+                        ->authorize(fn () => auth()->user()?->can('maintenance.margin.apply') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                             ->action(function ($livewire) {
                                 if (method_exists($livewire, 'save')) {
                                     $livewire->save(shouldRedirect: false);

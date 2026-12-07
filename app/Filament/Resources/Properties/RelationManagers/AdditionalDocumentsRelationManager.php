@@ -102,8 +102,8 @@ class AdditionalDocumentsRelationManager extends Component implements HasActions
                 Action::make('addDocument')
                     ->label('Upload Document')
                     ->icon('heroicon-o-arrow-up-tray')
-                    ->visible(fn (): bool => auth()->user()?->can('mou.verify') || auth()->user()?->can('mou.update') || auth()->user()?->can('property.update') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Supply Manager']) || (bool) auth()->user()?->roles->isEmpty())
-                    ->authorize(fn (): bool => auth()->user()?->can('mou.verify') || auth()->user()?->can('mou.update') || auth()->user()?->can('property.update') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Supply Manager']) || (bool) auth()->user()?->roles->isEmpty())
+                    ->visible(fn (): bool => auth()->user()?->can('mou.verify') || auth()->user()?->can('mou.update') || auth()->user()?->can('property.update') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Supply Manager']))
+                    ->authorize(fn (): bool => auth()->user()?->can('mou.verify') || auth()->user()?->can('mou.update') || auth()->user()?->can('property.update') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Supply Manager']))
                     ->form([
                         Select::make('document_type')
                             ->label('Document Type')
@@ -169,8 +169,8 @@ class AdditionalDocumentsRelationManager extends Component implements HasActions
                     }),
 
                 DeleteAction::make()
-                    ->visible(fn (): bool => auth()->user()?->can('mou.verify') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager']) || (bool) auth()->user()?->roles->isEmpty())
-                    ->authorize(fn (): bool => auth()->user()?->can('mou.verify') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager']) || (bool) auth()->user()?->roles->isEmpty()),
+                    ->visible(fn (): bool => auth()->user()?->can('mou.verify') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager']))
+                    ->authorize(fn (): bool => auth()->user()?->can('mou.verify') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager'])),
             ])
             ->defaultSort('created_at', 'desc');
     }

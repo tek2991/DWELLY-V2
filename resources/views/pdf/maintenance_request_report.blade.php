@@ -305,8 +305,8 @@
         <tr>
             <td class="info-label">Property Address:</td>
             <td class="info-val">{{ implode(', ', array_filter([$property?->address_line_1, $property?->address_line_2, $property?->locality, $property?->city, $property?->pincode])) ?: ($property?->street_address ?: ($property?->address ?: ($property?->localityRef?->name ?: 'N/A'))) }}</td>
-            <td class="info-label">Priority:</td>
-            <td class="info-val"><strong>{{ $ticket->priority?->getLabel() ?? ucfirst($ticket->priority) }}</strong></td>
+            <td class="info-label">Severity:</td>
+            <td class="info-val"><strong>{{ $ticket->severity?->getLabel() ?? ucfirst((string) $ticket->severity) }}</strong></td>
         </tr>
         <tr>
             <td class="info-label">Reporter Type:</td>

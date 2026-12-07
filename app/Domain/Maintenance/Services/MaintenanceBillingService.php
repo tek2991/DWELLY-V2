@@ -583,7 +583,7 @@ class MaintenanceBillingService
 
             if ($request) {
                 $request->update([
-                    'status' => MaintenanceStatus::IN_PROGRESS,
+                    'status' => MaintenanceStatus::WORK_ORDER_ISSUED,
                 ]);
             }
         });
@@ -602,7 +602,7 @@ class MaintenanceBillingService
 
         $hasWorkOrders = ($quote && ! empty($quote->awarded_vendor_quote_ids))
             || $request->vendorQuotes()->where('is_awarded', true)->exists()
-            || in_array($request->status, [MaintenanceStatus::IN_PROGRESS, MaintenanceStatus::WORK_COMPLETED, MaintenanceStatus::RESOLVED, MaintenanceStatus::CLOSED]);
+            || in_array($request->status, [MaintenanceStatus::WORK_ORDER_ISSUED, MaintenanceStatus::IN_PROGRESS, MaintenanceStatus::WORK_COMPLETED, MaintenanceStatus::RESOLVED, MaintenanceStatus::CLOSED]);
 
         if ($isApproved || $hasWorkOrders) {
             throw new \RuntimeException('Cannot unlock financial responsibility after Quotation has been approved or Work Orders have been issued.');
@@ -614,10 +614,14 @@ class MaintenanceBillingService
             }
             $request->clientQuotes()->where('status', '!=', 'archived')->update(['status' => 'archived']);
 
+            $fallbackStatus = $request->items()->exists()
+                ? MaintenanceStatus::REPAIR_ITEMS_ADDED
+                : MaintenanceStatus::CREATED;
+
             $request->update([
                 'current_client_quote_id' => null,
-                'status' => in_array($request->status, [MaintenanceStatus::QUOTED, MaintenanceStatus::QUOTATION_PENDING, MaintenanceStatus::QUOTATION_APPROVED])
-                    ? MaintenanceStatus::SUBMITTED
+                'status' => in_array($request->status, [MaintenanceStatus::VENDOR_QUOTES_COLLECTION, MaintenanceStatus::QUOTED, MaintenanceStatus::QUOTATION_PENDING, MaintenanceStatus::QUOTATION_APPROVED])
+                    ? $fallbackStatus
                     : $request->status,
             ]);
         });

@@ -8,7 +8,7 @@ use App\Domain\Agreement\Models\TenantDeboarding;
 use App\Domain\Agreement\Services\TenancyDeboardingService;
 use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Models\Audit;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Party\Models\Party;
@@ -88,7 +88,7 @@ class PropertyMaintenanceIntegrationTest extends TestCase
             'property_id' => $property->id,
             'ticket_number' => 'MN-2001',
             'title' => 'Living Room Wall Repainting',
-            'priority' => MaintenancePriority::HIGH,
+            'severity' => MaintenanceSeverity::HIGH,
             'status' => MaintenanceStatus::IN_PROGRESS,
             'created_at' => now()->subDays(3),
         ]);
@@ -119,7 +119,7 @@ class PropertyMaintenanceIntegrationTest extends TestCase
             'property_id' => $property->id,
             'ticket_number' => 'MN-2002',
             'title' => 'Geyser Thermostat Replacement',
-            'priority' => MaintenancePriority::MEDIUM,
+            'severity' => MaintenanceSeverity::MEDIUM,
             'status' => MaintenanceStatus::IN_PROGRESS,
         ]);
 
@@ -198,7 +198,7 @@ class PropertyMaintenanceIntegrationTest extends TestCase
             'tenant_deboarding_id' => $deboarding->id,
             'ticket_number' => 'MN-DEBOARD-01',
             'title' => 'Post-Deboarding Wall Patchwork',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         // Property status remains vacant, but dynamically appears in maintenance tab

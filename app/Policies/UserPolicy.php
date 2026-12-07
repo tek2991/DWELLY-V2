@@ -18,9 +18,6 @@ class UserPolicy
         }
 
         // Test fallback for unassigned users
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return null;
     }

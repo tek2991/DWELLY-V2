@@ -2,7 +2,7 @@
 
 namespace App\Filament\Widgets;
 
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Filament\Resources\Operations\MaintenanceRequestResource;
@@ -32,9 +32,9 @@ class UrgentMaintenanceWidget extends BaseWidget
                     ])
                     ->with(['property'])
                     ->orderByRaw("CASE 
-                        WHEN priority = 'emergency' THEN 1 
-                        WHEN priority = 'high' THEN 2 
-                        WHEN priority = 'medium' THEN 3 
+                        WHEN severity = 'emergency' THEN 1 
+                        WHEN severity = 'high' THEN 2 
+                        WHEN severity = 'medium' THEN 3 
                         ELSE 4 
                     END")
                     ->latest('updated_at')
@@ -52,7 +52,8 @@ class UrgentMaintenanceWidget extends BaseWidget
                     ->limit(20)
                     ->searchable(),
 
-                Tables\Columns\TextColumn::make('priority')
+                Tables\Columns\TextColumn::make('severity')
+                    ->label('Severity')
                     ->badge(),
             ])
             ->actions([

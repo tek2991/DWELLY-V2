@@ -35,8 +35,7 @@ class FinancialModelResource extends Resource
 
         return $user->hasRole('Business Owner')
             || $user->can('admin.masters.viewAny')
-            || $user->hasAnyRole(['City Manager', 'Accountant'])
-            || $user->roles->isEmpty();
+            || $user->hasAnyRole(['City Manager', 'Accountant']);
     }
 
     public static function canCreate(): bool
@@ -46,7 +45,7 @@ class FinancialModelResource extends Resource
             return false;
         }
 
-        return $user->hasRole('Business Owner') || $user->can('admin.masters.manage') || $user->roles->isEmpty();
+        return $user->hasRole('Business Owner') || $user->can('admin.masters.manage');
     }
 
     public static function canEdit(?Model $record = null): bool
@@ -56,7 +55,7 @@ class FinancialModelResource extends Resource
             return false;
         }
 
-        return $user->hasRole('Business Owner') || $user->can('admin.masters.manage') || $user->roles->isEmpty();
+        return $user->hasRole('Business Owner') || $user->can('admin.masters.manage');
     }
 
     public static function canDelete(Model $record): bool
@@ -66,7 +65,7 @@ class FinancialModelResource extends Resource
             return false;
         }
 
-        return $user->hasRole('Business Owner') || $user->can('admin.masters.manage') || $user->roles->isEmpty();
+        return $user->hasRole('Business Owner') || $user->can('admin.masters.manage');
     }
 
     public static function form(Schema $schema): Schema

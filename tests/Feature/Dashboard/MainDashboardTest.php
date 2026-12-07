@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Dashboard;
 
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Property\Models\Property;
@@ -94,8 +94,8 @@ class MainDashboardTest extends TestCase
             'property_id' => $prop->id,
             'ticket_number' => 'TKT-999',
             'title' => 'Burst Pipe in Bathroom',
-            'priority' => MaintenancePriority::EMERGENCY,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::EMERGENCY,
+            'status' => MaintenanceStatus::CREATED,
             'branch_id' => $this->branch->id,
         ]);
 

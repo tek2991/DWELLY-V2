@@ -41,7 +41,7 @@ class CityResource extends Resource
             return false;
         }
 
-        return $user->hasRole('Business Owner') || $user->can('admin.geographic.viewAny') || $user->hasRole('City Manager') || $user->roles->isEmpty();
+        return $user->hasRole('Business Owner') || $user->can('admin.geographic.viewAny') || $user->hasRole('City Manager');
     }
 
     public static function canCreate(): bool
@@ -51,7 +51,7 @@ class CityResource extends Resource
             return false;
         }
 
-        return $user->hasRole('Business Owner') || $user->can('admin.geographic.manage') || $user->roles->isEmpty();
+        return $user->hasRole('Business Owner') || $user->can('admin.geographic.manage');
     }
 
     public static function canEdit(?Model $record = null): bool
@@ -61,7 +61,7 @@ class CityResource extends Resource
             return false;
         }
 
-        return $user->hasRole('Business Owner') || $user->can('admin.geographic.manage') || $user->roles->isEmpty();
+        return $user->hasRole('Business Owner') || $user->can('admin.geographic.manage');
     }
 
     public static function canDelete(Model $record): bool
@@ -71,7 +71,7 @@ class CityResource extends Resource
             return false;
         }
 
-        return $user->hasRole('Business Owner') || $user->can('admin.geographic.manage') || $user->roles->isEmpty();
+        return $user->hasRole('Business Owner') || $user->can('admin.geographic.manage');
     }
 
     public static function form(Schema $schema): Schema

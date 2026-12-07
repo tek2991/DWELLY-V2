@@ -42,8 +42,7 @@ class ManageFinancialSettings extends Page implements HasForms
 
         return $user->hasRole(RoleName::BUSINESS_OWNER)
             || $user->can('admin.masters.viewAny')
-            || $user->hasAnyRole([RoleName::CITY_MANAGER, RoleName::ACCOUNTANT])
-            || $user->roles->isEmpty();
+            || $user->hasAnyRole([RoleName::CITY_MANAGER, RoleName::ACCOUNTANT]);
     }
 
     public function mount(): void
@@ -58,8 +57,7 @@ class ManageFinancialSettings extends Page implements HasForms
     public function form(Schema $schema): Schema
     {
         $canManage = auth()->user()?->hasRole(RoleName::BUSINESS_OWNER)
-            || auth()->user()?->can('admin.masters.manage')
-            || (auth()->user()?->roles->isEmpty() ?? true);
+            || auth()->user()?->can('admin.masters.manage');
 
         return $schema
             ->schema([
@@ -106,8 +104,7 @@ class ManageFinancialSettings extends Page implements HasForms
     protected function getFormActions(): array
     {
         $canManage = auth()->user()?->hasRole(RoleName::BUSINESS_OWNER)
-            || auth()->user()?->can('admin.masters.manage')
-            || (auth()->user()?->roles->isEmpty() ?? true);
+            || auth()->user()?->can('admin.masters.manage');
 
         if (! $canManage) {
             return [];
@@ -125,8 +122,7 @@ class ManageFinancialSettings extends Page implements HasForms
     public function save(): void
     {
         $canManage = auth()->user()?->hasRole(RoleName::BUSINESS_OWNER)
-            || auth()->user()?->can('admin.masters.manage')
-            || (auth()->user()?->roles->isEmpty() ?? true);
+            || auth()->user()?->can('admin.masters.manage');
 
         if (! $canManage) {
             abort(403, 'Unauthorized to modify financial system settings.');

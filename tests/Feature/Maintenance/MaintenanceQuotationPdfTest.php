@@ -24,7 +24,7 @@ test('maintenance quotation pdf service generates valid pdf and increments versi
         'property_id' => $property->id,
         'owner_party_id' => $owner->id,
         'payer_type' => 'owner',
-        'severity' => 'urgent',
+        'severity' => 'high',
         'status' => \App\Domain\Maintenance\Enums\MaintenanceStatus::DRAFT,
         'is_direct_vendor' => false,
     ]);

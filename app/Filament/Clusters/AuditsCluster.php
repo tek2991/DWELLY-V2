@@ -23,9 +23,6 @@ class AuditsCluster extends Cluster
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('audit.access')
             || $user->can('audit.viewAny')

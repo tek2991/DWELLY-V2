@@ -17,9 +17,6 @@ class BranchPolicy
             return true;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return null;
     }

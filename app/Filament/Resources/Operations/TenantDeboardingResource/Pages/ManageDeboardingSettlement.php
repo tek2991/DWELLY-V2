@@ -34,9 +34,6 @@ class ManageDeboardingSettlement extends EditRecord
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         // Operations Executive, Demand Manager, and Supply Manager are strictly barred from Settlement!
         if ($user->hasAnyRole(['Operations Executive', 'Demand Manager', 'Supply Manager']) && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant'])) {
@@ -53,7 +50,7 @@ class ManageDeboardingSettlement extends EditRecord
         /** @var TenantDeboarding $record */
         $record = $this->getRecord();
         $isCompleted = $record && $record->status === DeboardingStatus::COMPLETED;
-        $canRecalculate = auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || auth()->user()?->roles->isEmpty();
+        $canRecalculate = auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']);
 
         return [
             Action::make('recalculateSettlement')

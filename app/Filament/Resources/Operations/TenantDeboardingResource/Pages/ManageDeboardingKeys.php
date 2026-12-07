@@ -30,9 +30,6 @@ class ManageDeboardingKeys extends EditRecord
             return false;
         }
 
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         if ($user->hasAnyRole(['Supply Manager', 'Demand Manager']) && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])) {
             return false;

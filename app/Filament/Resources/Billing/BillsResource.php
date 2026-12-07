@@ -37,9 +37,6 @@ class BillsResource extends Resource
         if (! $user) {
             return false;
         }
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('viewAny', Bill::class);
     }
@@ -49,9 +46,6 @@ class BillsResource extends Resource
         $user = auth()->user();
         if (! $user) {
             return false;
-        }
-        if ($user->roles->isEmpty()) {
-            return true;
         }
 
         return $user->can('create', Bill::class);
@@ -63,9 +57,6 @@ class BillsResource extends Resource
         if (! $user) {
             return false;
         }
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('update', $record);
     }
@@ -75,9 +66,6 @@ class BillsResource extends Resource
         $user = auth()->user();
         if (! $user) {
             return false;
-        }
-        if ($user->roles->isEmpty()) {
-            return true;
         }
 
         return $user->can('delete', $record);

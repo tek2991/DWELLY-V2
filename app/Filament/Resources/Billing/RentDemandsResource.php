@@ -79,9 +79,6 @@ class RentDemandsResource extends Resource
         if (! $user) {
             return false;
         }
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('billing.viewAny')
             || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Operations Manager']);
@@ -92,9 +89,6 @@ class RentDemandsResource extends Resource
         $user = auth()->user();
         if (! $user) {
             return false;
-        }
-        if ($user->roles->isEmpty()) {
-            return true;
         }
 
         return $user->can('billing.rent.generate')
@@ -107,9 +101,6 @@ class RentDemandsResource extends Resource
         if (! $user) {
             return false;
         }
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return $user->can('billing.rent.prorate')
             || $user->hasAnyRole(['Business Owner', 'Accountant']);
@@ -120,9 +111,6 @@ class RentDemandsResource extends Resource
         $user = auth()->user();
         if (! $user) {
             return false;
-        }
-        if ($user->roles->isEmpty()) {
-            return true;
         }
 
         return $user->hasRole('Business Owner');

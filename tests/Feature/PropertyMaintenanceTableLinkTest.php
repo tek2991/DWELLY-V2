@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Property\Models\Property;
@@ -61,8 +61,8 @@ class PropertyMaintenanceTableLinkTest extends TestCase
             'property_id' => $property->id,
             'ticket_number' => 'MNT-10001',
             'title' => 'Geyser Thermostat Issue',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
             'created_at' => now()->subDays(2),
         ]);
 
@@ -92,7 +92,7 @@ class PropertyMaintenanceTableLinkTest extends TestCase
             'property_id' => $property->id,
             'ticket_number' => 'MNT-20001',
             'title' => 'Living Room AC Not Cooling',
-            'priority' => MaintenancePriority::EMERGENCY,
+            'severity' => MaintenanceSeverity::EMERGENCY,
             'status' => MaintenanceStatus::IN_PROGRESS,
             'created_at' => now()->subDays(4),
         ]);
@@ -102,8 +102,8 @@ class PropertyMaintenanceTableLinkTest extends TestCase
             'property_id' => $property->id,
             'ticket_number' => 'MNT-20002',
             'title' => 'Kitchen Sink Drain Leakage',
-            'priority' => MaintenancePriority::MEDIUM,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::MEDIUM,
+            'status' => MaintenanceStatus::CREATED,
             'created_at' => now()->subDay(),
         ]);
 

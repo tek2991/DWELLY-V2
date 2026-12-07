@@ -2,6 +2,7 @@
 
 namespace App\Domain\Maintenance\Models;
 
+use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Party\Models\Party;
 use App\Domain\Party\Models\VendorTrade;
 use App\Domain\Shared\Models\DomainModel;
@@ -74,6 +75,18 @@ class MaintenanceVendorQuote extends DomainModel implements HasMedia
     protected static function boot()
     {
         parent::boot();
+
+        static::created(function ($vendorQuote) {
+            $ticket = $vendorQuote->maintenanceRequest;
+            if ($ticket && in_array($ticket->status, [
+                MaintenanceStatus::DRAFT,
+                MaintenanceStatus::CREATED,
+                MaintenanceStatus::REPAIR_ITEMS_ADDED,
+                MaintenanceStatus::VENDOR_ASSIGNED,
+            ])) {
+                $ticket->update(['status' => MaintenanceStatus::VENDOR_QUOTES_COLLECTION]);
+            }
+        });
 
         static::saved(function ($vendorQuote) {
             $ticket = $vendorQuote->maintenanceRequest;

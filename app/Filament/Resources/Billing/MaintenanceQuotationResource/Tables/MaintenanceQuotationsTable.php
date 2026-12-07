@@ -46,7 +46,7 @@ class MaintenanceQuotationsTable
                 TextColumn::make('maintenanceRequest.total_vendor_cost')
                     ->label('Vendor Cost (₹)')
                     ->money('INR')
-                    ->visible(fn (): bool => auth()->user()?->can('maintenance.margin.view') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty())
+                    ->visible(fn (): bool => auth()->user()?->can('maintenance.margin.view') || auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']))
                     ->sortable(),
 
                 TextColumn::make('total_amount')
@@ -142,7 +142,7 @@ class MaintenanceQuotationsTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
-                        ->visible(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'admin']) || auth()->user()?->roles->isEmpty())),
+                        ->visible(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'admin']))),
                 ]),
             ]);
     }

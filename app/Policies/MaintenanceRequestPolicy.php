@@ -23,9 +23,6 @@ class MaintenanceRequestPolicy
         }
 
         // 3. Backward-compatibility for unassigned users in legacy test factories
-        if ($user->roles->isEmpty()) {
-            return true;
-        }
 
         return null;
     }
@@ -42,7 +39,7 @@ class MaintenanceRequestPolicy
 
     public function create(User $user): bool
     {
-        return $user->can('maintenance.create') || $user->hasAnyRole(['Business Owner', 'City Manager', 'Demand Manager', 'Operations Executive', 'Operations Manager']);
+        return $user->can('maintenance.create') || $user->hasAnyRole(['Business Owner', 'City Manager', 'Demand Manager', 'Operations Manager']);
     }
 
     public function update(User $user, MaintenanceRequest $request): bool

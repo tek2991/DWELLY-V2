@@ -30,8 +30,7 @@ class MonthlyRevenueExpenseChartWidget extends ChartWidget
 
         return $user->can('accounting.reports.view')
             || $user->can('finance.access')
-            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant'])
-            || $user->roles->isEmpty();
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant']);
     }
 
     protected function getFilters(): ?array

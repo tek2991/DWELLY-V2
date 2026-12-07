@@ -1,5 +1,5 @@
 @php
-    use App\Domain\Maintenance\Enums\MaintenancePriority;
+    use App\Domain\Maintenance\Enums\MaintenanceSeverity;
     use App\Domain\Maintenance\Enums\MaintenanceStatus;
     use App\Filament\Resources\Operations\MaintenanceRequestResource;
 
@@ -45,13 +45,13 @@
         @forelse($ticketsList as $ticket)
             @php
                 $editUrl = MaintenanceRequestResource::getUrl('edit', ['record' => $ticket]);
-                $priority = $ticket->priority instanceof MaintenancePriority ? $ticket->priority : MaintenancePriority::tryFrom((string) $ticket->priority);
+                $severity = $ticket->severity instanceof MaintenanceSeverity ? $ticket->severity : MaintenanceSeverity::tryFrom((string) $ticket->severity);
                 $status = $ticket->status instanceof MaintenanceStatus ? $ticket->status : MaintenanceStatus::tryFrom((string) $ticket->status);
                 
-                $priorityClasses = match($priority) {
-                    MaintenancePriority::EMERGENCY => 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800',
-                    MaintenancePriority::HIGH => 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
-                    MaintenancePriority::MEDIUM => 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800',
+                $severityClasses = match($severity) {
+                    MaintenanceSeverity::EMERGENCY => 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800',
+                    MaintenanceSeverity::HIGH => 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
+                    MaintenanceSeverity::MEDIUM => 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800',
                     default => 'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700',
                 };
 
@@ -71,9 +71,9 @@
                             {{ $ticket->ticket_number ?: "#{$ticket->id}" }}
                         </span>
                         
-                        @if($priority)
-                            <span class="px-2 py-0.5 rounded-full font-medium border text-[11px] {{ $priorityClasses }}">
-                                {{ $priority->getLabel() }}
+                        @if($severity)
+                            <span class="px-2 py-0.5 rounded-full font-medium border text-[11px] {{ $severityClasses }}">
+                                {{ $severity->getLabel() }}
                             </span>
                         @endif
 

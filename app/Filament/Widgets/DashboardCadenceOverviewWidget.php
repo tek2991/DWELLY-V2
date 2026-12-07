@@ -31,8 +31,7 @@ class DashboardCadenceOverviewWidget extends Widget
 
         return $user->can('billing.viewAny')
             || $user->can('payout.viewAny')
-            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant'])
-            || $user->roles->isEmpty();
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant']);
     }
 
     public function getLeaseExpirationsData(): array

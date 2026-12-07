@@ -22,7 +22,7 @@ class EditMaintenanceRequest extends EditRecord
 
     public function getSubheading(): ?Htmlable
     {
-        $status = $this->record->status ?? MaintenanceStatus::SUBMITTED;
+        $status = $this->record->status ?? MaintenanceStatus::CREATED;
         $statusLabel = e($status->getLabel());
 
         $quoteBadge = '';
@@ -110,7 +110,9 @@ class EditMaintenanceRequest extends EditRecord
 
                     $this->record->update([
                         'current_client_quote_id' => $quote->id,
-                        'status' => $this->record->status === MaintenanceStatus::SUBMITTED ? MaintenanceStatus::QUOTED : $this->record->status,
+                        'status' => in_array($this->record->status, [MaintenanceStatus::DRAFT, MaintenanceStatus::CREATED, MaintenanceStatus::REPAIR_ITEMS_ADDED])
+                            ? MaintenanceStatus::VENDOR_QUOTES_COLLECTION
+                            : $this->record->status,
                     ]);
 
                     Notification::make()
@@ -128,9 +130,11 @@ class EditMaintenanceRequest extends EditRecord
                 ->color('success')
                 ->visible(function () {
                     return in_array($this->record->status, [
-                        MaintenanceStatus::SUBMITTED,
+                        MaintenanceStatus::CREATED,
+                        MaintenanceStatus::REPAIR_ITEMS_ADDED,
                         MaintenanceStatus::VENDOR_ASSIGNED,
                         MaintenanceStatus::QUOTATION_APPROVED,
+                        MaintenanceStatus::WORK_ORDER_ISSUED,
                     ]) && (auth()->user()?->can('superviseRepair', $this->record) ?? false);
                 })
                 ->disabled(function () {
@@ -140,7 +144,8 @@ class EditMaintenanceRequest extends EditRecord
 
                     if ($this->record->is_direct_vendor) {
                         return ! in_array($this->record->status, [
-                            MaintenanceStatus::SUBMITTED,
+                            MaintenanceStatus::CREATED,
+                            MaintenanceStatus::REPAIR_ITEMS_ADDED,
                             MaintenanceStatus::VENDOR_ASSIGNED,
                         ]);
                     }

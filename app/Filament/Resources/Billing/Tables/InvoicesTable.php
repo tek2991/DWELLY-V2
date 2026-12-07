@@ -147,7 +147,7 @@ class InvoicesTable
                         ->requiresConfirmation()
                         ->modalHeading(fn (Invoice $record) => "Post Invoice {$record->invoice_number}")
                         ->modalDescription('Are you sure you want to approve and post this draft client invoice into the General Ledger?')
-                        ->visible(fn (Invoice $record) => $record->status === InvoiceStatus::Draft && (auth()->user()?->can('billing.invoice.post') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
+                        ->visible(fn (Invoice $record) => $record->status === InvoiceStatus::Draft && (auth()->user()?->can('billing.invoice.post') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
                         ->action(function (Invoice $record) {
                             try {
                                 app(InvoiceService::class)->post($record);
@@ -169,7 +169,7 @@ class InvoicesTable
                         ->label('Record Payment')
                         ->icon('heroicon-o-banknotes')
                         ->color('success')
-                        ->visible(fn (Invoice $record) => $record->balance_due > 0 && $record->status !== InvoiceStatus::Draft && (auth()->user()?->can('billing.receipt.record') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
+                        ->visible(fn (Invoice $record) => $record->balance_due > 0 && $record->status !== InvoiceStatus::Draft && (auth()->user()?->can('billing.receipt.record') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
                         ->fillForm(function (Invoice $record): array {
                             return [
                                 'amount' => $record->balance_due,
@@ -236,7 +236,7 @@ class InvoicesTable
                         ->label('Settle from Reserve')
                         ->icon('heroicon-o-shield-check')
                         ->color('warning')
-                        ->visible(fn (Invoice $record) => $record->status !== InvoiceStatus::Paid && $record->contact?->party_id !== null && (auth()->user()?->can('billing.receipt.record') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant']) || (bool) auth()->user()?->roles->isEmpty()))
+                        ->visible(fn (Invoice $record) => $record->status !== InvoiceStatus::Paid && $record->contact?->party_id !== null && (auth()->user()?->can('billing.receipt.record') || auth()->user()?->hasAnyRole(['Business Owner', 'Accountant'])))
                         ->requiresConfirmation()
                         ->modalHeading(fn (Invoice $record) => "Settle {$record->invoice_number} from Owner Reserve")
                         ->modalDescription(function (Invoice $record) {

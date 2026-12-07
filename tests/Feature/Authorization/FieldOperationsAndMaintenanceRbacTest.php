@@ -5,7 +5,7 @@ namespace Tests\Feature\Authorization;
 use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Enums\AuditType;
 use App\Domain\Audit\Models\Audit;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Models\MaintenanceClientQuote;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
@@ -157,8 +157,8 @@ class FieldOperationsAndMaintenanceRbacTest extends TestCase
         // Demand Manager can log tickets on tenant behalf
         $this->assertTrue($this->demandManager->can('create', MaintenanceRequest::class));
 
-        // Operations Executive can log tickets in the field
-        $this->assertTrue($this->opsExecutive->can('create', MaintenanceRequest::class));
+        // Operations Executive cannot create MaintenanceRequests directly (uses MaintenanceIntake)
+        $this->assertFalse($this->opsExecutive->can('create', MaintenanceRequest::class));
 
         // Operations Manager and City Manager can log tickets
         $this->assertTrue($this->opsManager->can('create', MaintenanceRequest::class));
@@ -176,8 +176,8 @@ class FieldOperationsAndMaintenanceRbacTest extends TestCase
             'ticket_number' => 'TKT-2026-TEST1',
             'title' => 'Geyser Thermostat Failure',
             'description' => 'Bathroom 1 geyser is tripping MCB switch.',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         // Fault Attribution (Tenant Fault vs Owner Wear & Tear vs Dwelly Absorbed)
@@ -205,7 +205,7 @@ class FieldOperationsAndMaintenanceRbacTest extends TestCase
             'ticket_number' => 'TKT-2026-TEST2',
             'title' => 'Main Door Digital Lock Repair',
             'description' => 'Keypad unresponsive.',
-            'priority' => MaintenancePriority::MEDIUM,
+            'severity' => MaintenanceSeverity::MEDIUM,
             'status' => MaintenanceStatus::QUOTED,
         ]);
 
@@ -243,7 +243,7 @@ class FieldOperationsAndMaintenanceRbacTest extends TestCase
             'ticket_number' => 'TKT-2026-TEST3',
             'title' => 'Plumbing Pipe Leakage Repair',
             'description' => 'Kitchen sink siphon pipe replaced.',
-            'priority' => MaintenancePriority::MEDIUM,
+            'severity' => MaintenanceSeverity::MEDIUM,
             'status' => MaintenanceStatus::IN_PROGRESS,
         ]);
 

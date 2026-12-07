@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Maintenance;
 
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Maintenance\Models\MaintenanceClientQuote;
@@ -49,8 +49,8 @@ class MaintenanceQuotationSyncLifecycleTest extends TestCase
         $ticket = MaintenanceRequest::create([
             'property_id' => $this->property->id,
             'title' => 'Plumbing leakage in master bath',
-            'status' => MaintenanceStatus::SUBMITTED,
-            'priority' => MaintenancePriority::MEDIUM,
+            'status' => MaintenanceStatus::CREATED,
+            'severity' => MaintenanceSeverity::MEDIUM,
             'payer_type' => PayerType::OWNER,
         ]);
 
@@ -125,8 +125,8 @@ class MaintenanceQuotationSyncLifecycleTest extends TestCase
         $ticket = MaintenanceRequest::create([
             'property_id' => $this->property->id,
             'title' => 'Electrical board sparking',
-            'status' => MaintenanceStatus::SUBMITTED,
-            'priority' => MaintenancePriority::HIGH,
+            'status' => MaintenanceStatus::CREATED,
+            'severity' => MaintenanceSeverity::HIGH,
             'payer_type' => PayerType::DWELLY,
         ]);
 
@@ -162,8 +162,8 @@ class MaintenanceQuotationSyncLifecycleTest extends TestCase
         $ticket = MaintenanceRequest::create([
             'property_id' => $this->property->id,
             'title' => 'AC Compressor repair',
-            'status' => MaintenanceStatus::SUBMITTED,
-            'priority' => MaintenancePriority::HIGH,
+            'status' => MaintenanceStatus::CREATED,
+            'severity' => MaintenanceSeverity::HIGH,
             'payer_type' => PayerType::OWNER,
         ]);
 

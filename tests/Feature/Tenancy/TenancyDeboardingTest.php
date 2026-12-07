@@ -9,7 +9,7 @@ use App\Domain\Agreement\Services\TenancyDeboardingService;
 use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Enums\AuditType;
 use App\Domain\Audit\Models\Audit;
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Party\Models\Party;
@@ -121,7 +121,7 @@ class TenancyDeboardingTest extends TestCase
         $maintenance = $service->createMaintenanceForDeboarding($deboarding, [
             'title' => 'Living Room Wall Painting & Deep Cleaning',
             'description' => 'Scratches on wall and deep cleaning required.',
-            'priority' => MaintenancePriority::HIGH,
+            'severity' => MaintenanceSeverity::HIGH,
             'payer_type' => PayerType::TENANT,
             'estimated_cost' => 5000.00,
             'tenant_amount' => 5000.00,

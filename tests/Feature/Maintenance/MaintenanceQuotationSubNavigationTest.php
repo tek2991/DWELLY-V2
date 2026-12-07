@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Maintenance;
 
-use App\Domain\Maintenance\Enums\MaintenancePriority;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Maintenance\Models\MaintenanceClientQuote;
@@ -47,8 +47,8 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'owner_party_id' => $owner->id,
             'title' => 'Plumbing and Painting Overhaul',
             'description' => 'Multiple leakage and wall crack issues',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -106,8 +106,8 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'TICK-7788',
             'property_id' => $property->id,
             'title' => 'Electrical Panel Sparking',
-            'priority' => MaintenancePriority::EMERGENCY,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::EMERGENCY,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -143,8 +143,8 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'TICK-9900',
             'property_id' => $property->id,
             'title' => 'Plumbing & Tiling Repair',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -181,8 +181,8 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'TICK-1234',
             'property_id' => $property->id,
             'title' => 'Deep Cleaning & Painting',
-            'priority' => MaintenancePriority::MEDIUM,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::MEDIUM,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -255,8 +255,8 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'TICK-4321',
             'property_id' => $property->id,
             'title' => 'Electrical Overhaul',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -298,8 +298,8 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'TICK-5555',
             'property_id' => $property->id,
             'title' => 'Plumbing and Painting Repairs',
-            'priority' => MaintenancePriority::MEDIUM,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::MEDIUM,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -380,8 +380,8 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'TICK-9876',
             'property_id' => $property->id,
             'title' => 'Kitchen Plumbing Overhaul',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -485,8 +485,8 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'TICK-TENANT-1',
             'property_id' => $property->id,
             'title' => 'Geyser Repair',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::TENANT,
             'is_direct_vendor' => false,
         ]);
@@ -511,8 +511,8 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'TICK-OWNER-1',
             'property_id' => $property->id,
             'title' => 'Roof Waterproofing',
-            'priority' => MaintenancePriority::MEDIUM,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::MEDIUM,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -545,7 +545,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'TICK-APPR-1',
             'property_id' => $property->id,
             'title' => 'AC Compressor Repair',
-            'priority' => MaintenancePriority::HIGH,
+            'severity' => MaintenanceSeverity::HIGH,
             'status' => MaintenanceStatus::QUOTATION_APPROVED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
@@ -583,8 +583,8 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'TICK-ARCH-1',
             'property_id' => $property->id,
             'title' => 'Plumbing Overhaul',
-            'priority' => MaintenancePriority::HIGH,
-            'status' => MaintenanceStatus::SUBMITTED,
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
         ]);
@@ -640,7 +640,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'TICK-WO-HIGH-1',
             'property_id' => $property->id,
             'title' => 'Masonry & Tiling Work',
-            'priority' => MaintenancePriority::HIGH,
+            'severity' => MaintenanceSeverity::HIGH,
             'status' => MaintenanceStatus::QUOTATION_APPROVED,
             'payer_type' => PayerType::OWNER,
             'is_direct_vendor' => false,
@@ -821,7 +821,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Electrical Overhaul',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 
@@ -859,7 +859,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Plumbing Repair',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 
@@ -897,7 +897,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Multiple Repairs',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 
@@ -959,7 +959,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Electrical Inspection',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 
@@ -1008,7 +1008,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'HVAC and Electrical Service',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 
@@ -1094,7 +1094,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Plumbing Overhaul',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 
@@ -1166,7 +1166,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Tiling and Flooring',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 
@@ -1202,7 +1202,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Electrical Overhaul',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 
@@ -1252,7 +1252,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Electrical Overhaul Cohesion Test',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::OWNER,
         ]);
 
@@ -1387,7 +1387,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'MNT-2026-DWELLY-SUBNAV',
             'property_id' => $property->id,
             'title' => 'Structural Repair (Absorbed by Dwelly)',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::DWELLY,
         ]);
 
@@ -1441,7 +1441,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
             'ticket_number' => 'MNT-2026-DWELLY-WO',
             'property_id' => $property->id,
             'title' => 'Plumbing Main Line Overhaul',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
             'payer_type' => PayerType::DWELLY,
         ]);
 
@@ -1496,7 +1496,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $this->assertNotNull($vendorQuote->work_order_number);
 
         $request->refresh();
-        $this->assertEquals(MaintenanceStatus::IN_PROGRESS, $request->status);
+        $this->assertEquals(MaintenanceStatus::WORK_ORDER_ISSUED, $request->status);
 
         // Verify Settlement & Billing tab renders the awarded vendor quote cost (₹8,500.00)
         Livewire::actingAs($user)
@@ -1521,7 +1521,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Default Vendor Item Test',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         $quote = MaintenanceClientQuote::create([
@@ -1559,7 +1559,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Existing Vendor Item Test',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         $vendorParty = \App\Domain\Party\Models\Party::create([
@@ -1612,7 +1612,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Save Default Vendor Item Test',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         $item = MaintenanceRequestItem::create([
@@ -1681,7 +1681,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Default Line Item Test',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         $quote = MaintenanceClientQuote::create([
@@ -1724,7 +1724,7 @@ class MaintenanceQuotationSubNavigationTest extends TestCase
         $request = MaintenanceRequest::create([
             'property_id' => $property->id,
             'title' => 'Existing Line Items Test',
-            'status' => MaintenanceStatus::SUBMITTED,
+            'status' => MaintenanceStatus::CREATED,
         ]);
 
         $quote = MaintenanceClientQuote::create([
