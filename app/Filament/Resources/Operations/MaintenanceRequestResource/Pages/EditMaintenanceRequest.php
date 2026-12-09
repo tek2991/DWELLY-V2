@@ -3,12 +3,19 @@
 namespace App\Filament\Resources\Operations\MaintenanceRequestResource\Pages;
 
 use App\Domain\Audit\Enums\AuditStatus;
+use App\Domain\Maintenance\Enums\MaintenanceExtensionStatus;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Models\MaintenanceClientQuote;
+use App\Domain\Maintenance\Models\MaintenanceExtensionRequest;
 use App\Filament\Resources\Billing\MaintenanceQuotationResource;
 use App\Filament\Resources\Operations\AuditResource;
 use App\Filament\Resources\Operations\MaintenanceRequestResource;
+use App\Filament\Resources\Operations\MaintenanceRequestResource\Schemas\MaintenanceRequestForm;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Contracts\Support\Htmlable;
@@ -63,9 +70,10 @@ class EditMaintenanceRequest extends EditRecord
     {
         return [
             Action::make('openFinancialWorkflow')
-                ->label('Open Quotations & Settlement')
+                ->label('Quotations')
                 ->icon('heroicon-o-calculator')
                 ->color('indigo')
+                ->size('sm')
                 ->visible(function () {
                     if ($this->record->is_direct_vendor) {
                         return false;
@@ -78,9 +86,10 @@ class EditMaintenanceRequest extends EditRecord
                 ->openUrlInNewTab(),
 
             Action::make('createFinancialWorkflow')
-                ->label('Prepare Quotation & Settlement')
+                ->label('Prepare Quotation')
                 ->icon('heroicon-o-plus-circle')
                 ->color('primary')
+                ->size('sm')
                 ->visible(fn () => ! $this->record->is_direct_vendor
                     && ! ($this->record->currentClientQuote ?? $this->record->clientQuotes()->where('status', '!=', 'archived')->first())
                     && (auth()->user()?->can('create', MaintenanceClientQuote::class) ?? false))
@@ -125,9 +134,10 @@ class EditMaintenanceRequest extends EditRecord
                 }),
 
             Action::make('startRepair')
-                ->label('Authorize & Start Repair')
+                ->label('Start Repair')
                 ->icon('heroicon-o-play')
                 ->color('success')
+                ->size('sm')
                 ->visible(function () {
                     return in_array($this->record->status, [
                         MaintenanceStatus::CREATED,
@@ -241,80 +251,266 @@ class EditMaintenanceRequest extends EditRecord
                     $this->refreshFormData(['status']);
                 }),
 
-            Action::make('viewAudit')
-                ->label(fn () => $this->record->triggeredAudit ? ('View Audit #'.$this->record->triggeredAudit->audit_number) : 'View Verification Audit')
-                ->icon('heroicon-o-clipboard-document-check')
-                ->color('info')
-                ->button()
-                ->size('sm')
-                ->visible(fn () => filled($this->record->triggered_audit_id)
-                    && (bool) $this->record->triggeredAudit
-                    && (auth()->user()?->can('inspect', $this->record->triggeredAudit) ?? false))
-                ->url(fn () => AuditResource::getUrl('inspect', ['record' => $this->record->triggeredAudit]))
-                ->openUrlInNewTab(),
+            ActionGroup::make([
+                Action::make('requestExtension')
+                    ->label('Request Time Extension')
+                    ->icon('heroicon-o-clock')
+                    ->color('warning')
+                    ->visible(fn () => ! in_array($this->record->status, [
+                        MaintenanceStatus::RESOLVED,
+                        MaintenanceStatus::CLOSED,
+                        MaintenanceStatus::CANCELLED,
+                    ]) && (auth()->user()?->can('requestExtension', $this->record) ?? false))
+                    ->disabled(fn () => $this->record->extensionRequests()
+                        ->where('status', MaintenanceExtensionStatus::PENDING)
+                        ->exists())
+                    ->tooltip(fn () => $this->record->extensionRequests()
+                        ->where('status', MaintenanceExtensionStatus::PENDING)
+                        ->exists()
+                        ? 'An extension request is already pending manager review.'
+                        : 'Request additional days to complete this maintenance ticket.')
+                    ->modalHeading('Request Resolution Time Extension')
+                    ->form(fn () => [
+                        Placeholder::make('current_timeline_info')
+                            ->label('Current Target')
+                            ->content(function () {
+                                $days = $this->record->recommended_days ? "{$this->record->recommended_days} day(s)" : 'Not Set';
+                                $remaining = $this->record->getDaysRemainingLabel();
 
-            Action::make('closeTicket')
-                ->label('Close Ticket')
-                ->icon('heroicon-o-lock-closed')
-                ->color(fn () => $this->record->isWorkCompleted() ? 'success' : 'gray')
+                                return "{$days} ({$remaining})";
+                            }),
+                        TextInput::make('requested_extra_days')
+                            ->label('Additional Days Requested')
+                            ->numeric()
+                            ->minValue(1)
+                            ->maxValue(90)
+                            ->suffix('days')
+                            ->required(),
+                        Textarea::make('reason')
+                            ->label('Reason for Extension')
+                            ->placeholder('Explain why additional time is needed (e.g. spare parts delay, vendor availability, tenant access)...')
+                            ->rows(3)
+                            ->required(),
+                    ])
+                    ->action(function (array $data) {
+                        abort_unless(
+                            auth()->user()?->can('requestExtension', $this->record) ?? false,
+                            403,
+                            'Unauthorized to request a time extension.'
+                        );
+
+                        if ($this->record->extensionRequests()->where('status', MaintenanceExtensionStatus::PENDING)->exists()) {
+                            Notification::make()
+                                ->title('Extension Already Pending')
+                                ->body('There is already a pending extension request for this ticket.')
+                                ->warning()
+                                ->send();
+
+                            return;
+                        }
+
+                        $extraDays = (int) $data['requested_extra_days'];
+                        $currentDays = $this->record->recommended_days;
+
+                        MaintenanceExtensionRequest::create([
+                            'branch_id' => $this->record->branch_id,
+                            'maintenance_request_id' => $this->record->id,
+                            'current_recommended_days' => $currentDays,
+                            'requested_extra_days' => $extraDays,
+                            'proposed_total_days' => ($currentDays ?? 0) + $extraDays,
+                            'reason' => $data['reason'],
+                            'status' => MaintenanceExtensionStatus::PENDING,
+                            'requested_by_id' => auth()->id(),
+                        ]);
+
+                        Notification::make()
+                            ->title('Extension Request Submitted')
+                            ->body("Requested +{$extraDays} day(s) for ticket #{$this->record->ticket_number}. Awaiting manager approval.")
+                            ->success()
+                            ->send();
+                    }),
+
+                Action::make('viewAudit')
+                    ->label(fn () => $this->record->triggeredAudit ? ('View Audit #'.$this->record->triggeredAudit->audit_number) : 'View Verification Audit')
+                    ->icon('heroicon-o-clipboard-document-check')
+                    ->color('info')
+                    ->visible(fn () => filled($this->record->triggered_audit_id)
+                        && (bool) $this->record->triggeredAudit
+                        && (auth()->user()?->can('inspect', $this->record->triggeredAudit) ?? false))
+                    ->url(fn () => AuditResource::getUrl('inspect', ['record' => $this->record->triggeredAudit]))
+                    ->openUrlInNewTab(),
+
+                Action::make('closeTicket')
+                    ->label('Close Ticket')
+                    ->icon('heroicon-o-lock-closed')
+                    ->color(fn () => $this->record->isWorkCompleted() ? 'success' : 'gray')
+                    ->disabled(fn () => ! $this->record->isWorkCompleted())
+                    ->tooltip(fn () => ! $this->record->isWorkCompleted()
+                        ? 'Work must be marked completed with client acceptance before closing this ticket.'
+                        : 'Close this completed maintenance ticket.')
+                    ->visible(fn () => ! in_array($this->record->status, [MaintenanceStatus::CLOSED, MaintenanceStatus::CANCELLED])
+                        && (auth()->user()?->can('signOff', $this->record) ?? false))
+                    ->requiresConfirmation()
+                    ->modalHeading('Close Maintenance Ticket')
+                    ->modalDescription('Confirm that on-site repairs are verified, client acceptance is recorded, and the ticket is ready to be closed.')
+                    ->action(function () {
+                        $record = $this->getRecord();
+                        abort_unless(
+                            auth()->user()?->can('signOff', $record) ?? false,
+                            403,
+                            'Unauthorized to sign off or close maintenance tickets.'
+                        );
+
+                        $audit = $record->triggeredAudit;
+
+                        // If an optional audit was initiated, ensure it is approved before closing
+                        if ($audit && (! in_array($audit->status?->value ?? (string) $audit->status, ['approved', 'completed']) && ! $audit->is_locked)) {
+                            Notification::make()
+                                ->title('Audit Verification Incomplete')
+                                ->body('The linked post-repair verification audit is currently in progress. Please approve or complete the audit before closing.')
+                                ->warning()
+                                ->persistent()
+                                ->send();
+
+                            return;
+                        }
+
+                        // Permanently lock the audit if present
+                        if ($audit && ! $audit->is_locked) {
+                            $audit->update([
+                                'status' => AuditStatus::APPROVED,
+                                'is_locked' => true,
+                                'locked_at' => now(),
+                                'locked_by_id' => auth()->id(),
+                            ]);
+                        }
+
+                        $record->update([
+                            'status' => MaintenanceStatus::CLOSED,
+                            'resolved_at' => $record->resolved_at ?? now(),
+                            'completed_at' => $record->completed_at ?? now(),
+                        ]);
+
+                        $auditMsg = $audit ? " and Verification Audit #{$audit->audit_number} is locked." : '.';
+
+                        Notification::make()
+                            ->title('Ticket Closed')
+                            ->body("Maintenance ticket #{$record->ticket_number} has been closed successfully{$auditMsg}")
+                            ->success()
+                            ->send();
+
+                        $this->refreshFormData(['status']);
+                    }),
+            ])
+                ->label('More')
+                ->icon('heroicon-m-ellipsis-vertical')
+                ->color('gray')
                 ->button()
+                ->size('sm'),
+
+            Action::make('approveExtension')
+                ->label('Approve Ext.')
+                ->icon('heroicon-o-check-circle')
+                ->color('success')
                 ->size('sm')
-                ->disabled(fn () => ! $this->record->isWorkCompleted())
-                ->tooltip(fn () => ! $this->record->isWorkCompleted()
-                    ? 'Work must be marked completed with client acceptance before closing this ticket.'
-                    : 'Close this completed maintenance ticket.')
-                ->visible(fn () => ! in_array($this->record->status, [MaintenanceStatus::CLOSED, MaintenanceStatus::CANCELLED])
-                    && (auth()->user()?->can('signOff', $this->record) ?? false))
-                ->requiresConfirmation()
-                ->modalHeading('Close Maintenance Ticket')
-                ->modalDescription('Confirm that on-site repairs are verified, client acceptance is recorded, and the ticket is ready to be closed.')
-                ->action(function () {
-                    $record = $this->getRecord();
+                ->visible(fn () => $this->record->extensionRequests()
+                    ->where('status', MaintenanceExtensionStatus::PENDING)
+                    ->exists()
+                    && (auth()->user()?->can('reviewExtension', $this->record) ?? false))
+                ->modalHeading('Approve Resolution Time Extension')
+                ->form(function () {
+                    $pending = $this->record->extensionRequests()
+                        ->where('status', MaintenanceExtensionStatus::PENDING)
+                        ->first();
+
+                    return [
+                        Placeholder::make('request_details')
+                            ->label('Executive Request')
+                            ->content(fn () => $pending
+                                ? "Requested by {$pending->requestedBy?->name} (+{$pending->requested_extra_days} days): {$pending->reason}"
+                                : 'No pending request'),
+                        TextInput::make('approved_extra_days')
+                            ->label('Approved Extra Days')
+                            ->numeric()
+                            ->minValue(1)
+                            ->maxValue(90)
+                            ->suffix('days')
+                            ->default($pending?->requested_extra_days ?? 1)
+                            ->required(),
+                        Textarea::make('review_notes')
+                            ->label('Manager Notes (Optional)')
+                            ->rows(2),
+                    ];
+                })
+                ->action(function (array $data) {
                     abort_unless(
-                        auth()->user()?->can('signOff', $record) ?? false,
+                        auth()->user()?->can('reviewExtension', $this->record) ?? false,
                         403,
-                        'Unauthorized to sign off or close maintenance tickets.'
+                        'Unauthorized to approve extension requests.'
                     );
 
-                    $audit = $record->triggeredAudit;
+                    $pending = $this->record->extensionRequests()
+                        ->where('status', MaintenanceExtensionStatus::PENDING)
+                        ->first();
 
-                    // If an optional audit was initiated, ensure it is approved before closing
-                    if ($audit && (! in_array($audit->status?->value ?? (string) $audit->status, ['approved', 'completed']) && ! $audit->is_locked)) {
+                    if (! $pending) {
                         Notification::make()
-                            ->title('Audit Verification Incomplete')
-                            ->body('The linked post-repair verification audit is currently in progress. Please approve or complete the audit before closing.')
+                            ->title('No Pending Extension')
                             ->warning()
-                            ->persistent()
                             ->send();
 
                         return;
                     }
 
-                    // Permanently lock the audit if present
-                    if ($audit && ! $audit->is_locked) {
-                        $audit->update([
-                            'status' => AuditStatus::APPROVED,
-                            'is_locked' => true,
-                            'locked_at' => now(),
-                            'locked_by_id' => auth()->id(),
-                        ]);
-                    }
-
-                    $record->update([
-                        'status' => MaintenanceStatus::CLOSED,
-                        'resolved_at' => $record->resolved_at ?? now(),
-                        'completed_at' => $record->completed_at ?? now(),
-                    ]);
-
-                    $auditMsg = $audit ? " and Verification Audit #{$audit->audit_number} is locked." : '.';
+                    $pending->approve(auth()->user(), (int) $data['approved_extra_days'], $data['review_notes'] ?? null);
 
                     Notification::make()
-                        ->title('Ticket Closed')
-                        ->body("Maintenance ticket #{$record->ticket_number} has been closed successfully{$auditMsg}")
+                        ->title('Extension Approved')
+                        ->body("Target resolution days updated to {$this->record->fresh()->recommended_days} days.")
                         ->success()
                         ->send();
 
-                    $this->refreshFormData(['status']);
+                    $this->refreshFormData(['recommended_days']);
+                }),
+
+            Action::make('rejectExtension')
+                ->label('Reject Ext.')
+                ->icon('heroicon-o-x-circle')
+                ->color('danger')
+                ->size('sm')
+                ->visible(fn () => $this->record->extensionRequests()
+                    ->where('status', MaintenanceExtensionStatus::PENDING)
+                    ->exists()
+                    && (auth()->user()?->can('reviewExtension', $this->record) ?? false))
+                ->modalHeading('Reject Resolution Time Extension')
+                ->form([
+                    Textarea::make('review_notes')
+                        ->label('Reason for Rejection')
+                        ->required()
+                        ->rows(3),
+                ])
+                ->action(function (array $data) {
+                    abort_unless(
+                        auth()->user()?->can('reviewExtension', $this->record) ?? false,
+                        403,
+                        'Unauthorized to reject extension requests.'
+                    );
+
+                    $pending = $this->record->extensionRequests()
+                        ->where('status', MaintenanceExtensionStatus::PENDING)
+                        ->first();
+
+                    if (! $pending) {
+                        return;
+                    }
+
+                    $pending->reject(auth()->user(), $data['review_notes']);
+
+                    Notification::make()
+                        ->title('Extension Rejected')
+                        ->body("Extension request for ticket #{$this->record->ticket_number} has been rejected.")
+                        ->warning()
+                        ->send();
                 }),
         ];
     }
@@ -334,8 +530,18 @@ class EditMaintenanceRequest extends EditRecord
         return 'heroicon-o-information-circle';
     }
 
+    protected function getSaveFormAction(): Action
+    {
+        return parent::getSaveFormAction()
+            ->visible(fn () => ! MaintenanceRequestForm::isOverviewReadOnlyForCurrentUser());
+    }
+
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
+        if (MaintenanceRequestForm::isOverviewReadOnlyForCurrentUser()) {
+            return $record;
+        }
+
         if (! (auth()->user()?->can('attributeFault', $record) ?? false)) {
             unset($data['payer_type'], $data['is_direct_vendor']);
         }

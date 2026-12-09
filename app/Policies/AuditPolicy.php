@@ -128,4 +128,34 @@ class AuditPolicy
 
         return $user->hasRole('Business Owner') || $user->hasRole('admin');
     }
+
+    public function requestExtension(User $user, Audit $audit): bool
+    {
+        if ($audit->is_locked || in_array($audit->status, [AuditStatus::COMPLETED, AuditStatus::APPROVED])) {
+            return false;
+        }
+
+        if ($user->hasRole('Operations Executive') && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])) {
+            return $audit->inspector_id === $user->id || $user->can('audit.submit') || $user->can('audit.inspect');
+        }
+
+        return $user->can('audit.submit')
+            || $user->can('audit.inspect')
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
+    }
+
+    public function reviewExtension(User $user, Audit $audit): bool
+    {
+        if ($audit->is_locked) {
+            return false;
+        }
+
+        if ($user->hasRole('Operations Executive') && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])) {
+            return false;
+        }
+
+        return $user->can('audit.review')
+            || $user->can('audit.seal')
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
+    }
 }

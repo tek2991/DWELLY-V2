@@ -5,11 +5,15 @@ namespace App\Filament\Pages\Operations;
 use App\Domain\Agreement\Enums\DeboardingStatus;
 use App\Domain\Agreement\Models\TenancyAgreement;
 use App\Domain\Agreement\Models\TenantDeboarding;
+use App\Domain\Audit\Enums\AuditExtensionStatus;
 use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Models\Audit;
+use App\Domain\Audit\Models\AuditExtensionRequest;
+use App\Domain\Maintenance\Enums\MaintenanceExtensionStatus;
 use App\Domain\Maintenance\Enums\MaintenanceIntakeStatus;
 use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
+use App\Domain\Maintenance\Models\MaintenanceExtensionRequest;
 use App\Domain\Maintenance\Models\MaintenanceIntake;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Opportunity\Enums\OpportunityStatus;
@@ -90,6 +94,44 @@ class OperationsDashboard extends Page
     public function setTab(string $tab): void
     {
         $this->activeTab = $tab;
+    }
+
+    public function approveMaintenanceExtension(string $extensionId): void
+    {
+        $ext = MaintenanceExtensionRequest::with('maintenanceRequest')->findOrFail($extensionId);
+        abort_unless(
+            $ext->maintenanceRequest && (auth()->user()?->can('reviewExtension', $ext->maintenanceRequest) ?? false),
+            403,
+            'Unauthorized to approve maintenance extension requests.'
+        );
+
+        if ($ext->isPending()) {
+            $ext->approve(auth()->user());
+            \Filament\Notifications\Notification::make()
+                ->title('Maintenance Extension Approved')
+                ->body("Added +{$ext->requested_extra_days} day(s) to Ticket #{$ext->maintenanceRequest->ticket_number}.")
+                ->success()
+                ->send();
+        }
+    }
+
+    public function approveAuditExtension(string $extensionId): void
+    {
+        $ext = AuditExtensionRequest::with('audit')->findOrFail($extensionId);
+        abort_unless(
+            $ext->audit && (auth()->user()?->can('reviewExtension', $ext->audit) ?? false),
+            403,
+            'Unauthorized to approve audit extension requests.'
+        );
+
+        if ($ext->isPending()) {
+            $ext->approve(auth()->user());
+            \Filament\Notifications\Notification::make()
+                ->title('Audit Extension Approved')
+                ->body("Added +{$ext->requested_extra_days} day(s) to Audit #{$ext->audit->audit_number}.")
+                ->success()
+                ->send();
+        }
     }
 
     protected function getHeaderActions(): array
@@ -374,10 +416,20 @@ class OperationsDashboard extends Page
             ->limit(10)
             ->get();
 
+        $pendingExtensionsQuery = MaintenanceExtensionRequest::where('status', MaintenanceExtensionStatus::PENDING);
+
+        $pendingExtensions = (clone $pendingExtensionsQuery)
+            ->with(['maintenanceRequest.property', 'requestedBy'])
+            ->latest('created_at')
+            ->limit(10)
+            ->get();
+
         return [
             'total_open' => $openQuery->count(),
             'pending_intakes_count' => (clone $pendingIntakesQuery)->count(),
             'pending_intakes' => $pendingIntakes,
+            'pending_extensions_count' => (clone $pendingExtensionsQuery)->count(),
+            'pending_extensions' => $pendingExtensions,
             'overdue_count' => $overdueCount,
             'due_soon_count' => $dueSoonCount,
             'this_week_count' => $thisWeekCount,
@@ -400,6 +452,29 @@ class OperationsDashboard extends Page
             ->limit(10)
             ->get();
 
+        $openAudits = Audit::whereNotIn('status', [
+            AuditStatus::APPROVED,
+            AuditStatus::COMPLETED,
+        ])->get(['id', 'recommended_days', 'scheduled_at', 'created_at', 'status', 'completed_at', 'approved_at']);
+
+        $overdueCount = 0;
+        $dueSoonCount = 0;
+        $thisWeekCount = 0;
+        $laterOrUnsetCount = 0;
+
+        foreach ($openAudits as $openAudit) {
+            $days = $openAudit->getDaysRemaining();
+            if ($days === null || $days > 7) {
+                $laterOrUnsetCount++;
+            } elseif ($days < 0) {
+                $overdueCount++;
+            } elseif ($days <= 2) {
+                $dueSoonCount++;
+            } else {
+                $thisWeekCount++;
+            }
+        }
+
         $thisMonthCount = Audit::whereMonth('created_at', now()->month)
             ->whereYear('created_at', now()->year)
             ->count();
@@ -409,8 +484,22 @@ class OperationsDashboard extends Page
             ->whereYear('updated_at', now()->year)
             ->count();
 
+        $pendingAuditExtensionsQuery = AuditExtensionRequest::where('status', AuditExtensionStatus::PENDING);
+
+        $pendingAuditExtensions = (clone $pendingAuditExtensionsQuery)
+            ->with(['audit.property', 'requestedBy'])
+            ->latest('created_at')
+            ->limit(10)
+            ->get();
+
         return [
             'pending_review_count' => $pendingReviews->count(),
+            'pending_extensions_count' => (clone $pendingAuditExtensionsQuery)->count(),
+            'pending_extensions' => $pendingAuditExtensions,
+            'overdue_count' => $overdueCount,
+            'due_soon_count' => $dueSoonCount,
+            'this_week_count' => $thisWeekCount,
+            'later_or_unset_count' => $laterOrUnsetCount,
             'total_this_month' => $thisMonthCount,
             'completed_this_month' => $completedThisMonth,
             'pending_audits' => $pendingReviews,

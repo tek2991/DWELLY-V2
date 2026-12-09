@@ -37,6 +37,25 @@ class VerificationAuditRelationManager extends RelationManager
 
     protected string $view = 'filament.resources.operations.maintenance-requests.verification-audit-relation-manager';
 
+    public function canModifyVerification(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->hasRole('Operations Executive') && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant', 'admin'])) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function isReadOnly(): bool
+    {
+        return ! $this->canModifyVerification();
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->components([]);
@@ -106,7 +125,7 @@ class VerificationAuditRelationManager extends RelationManager
                     ->label('Open Audit')
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('primary')
-                    ->visible(fn (Audit $record): bool => auth()->user()?->can('update', $record) ?? false)
+                    ->visible(fn (Audit $record): bool => $this->canModifyVerification() && (auth()->user()?->can('update', $record) ?? false))
                     ->url(fn(Audit $record): string => AuditResource::getUrl('edit', ['record' => $record])),
             ])
             ->emptyStateHeading('No Quality Verification Audit Initiated')
@@ -151,6 +170,10 @@ class VerificationAuditRelationManager extends RelationManager
             ->visible(function (RelationManager $livewire) {
                 $ticket = $livewire->getOwnerRecord();
                 if (! $ticket) {
+                    return false;
+                }
+
+                if (! $livewire->canModifyVerification()) {
                     return false;
                 }
 
@@ -469,7 +492,7 @@ class VerificationAuditRelationManager extends RelationManager
             ->record(fn(RelationManager $livewire) => $livewire->getOwnerRecord())
             ->visible(function (RelationManager $livewire) {
                 $ticket = $livewire->getOwnerRecord();
-                if (! $ticket || $ticket->is_direct_vendor || (bool) $ticket->payer_type?->isDwellyAbsorbed()) {
+                if (! $ticket || ! $livewire->canModifyVerification() || $ticket->is_direct_vendor || (bool) $ticket->payer_type?->isDwellyAbsorbed()) {
                     return false;
                 }
 
@@ -589,7 +612,7 @@ class VerificationAuditRelationManager extends RelationManager
             ->record(fn(RelationManager $livewire) => $livewire->getOwnerRecord())
             ->visible(function (RelationManager $livewire) {
                 $ticket = $livewire->getOwnerRecord();
-                if (! $ticket || $ticket->is_direct_vendor) {
+                if (! $ticket || ! $livewire->canModifyVerification() || $ticket->is_direct_vendor) {
                     return false;
                 }
 
@@ -971,6 +994,10 @@ class VerificationAuditRelationManager extends RelationManager
                     return false;
                 }
 
+                if (! $livewire->canModifyVerification()) {
+                    return false;
+                }
+
                 $user = auth()->user();
                 if (! ($user?->can('superviseRepair', $ticket) || $user?->can('signOff', $ticket))) {
                     return false;
@@ -1109,7 +1136,7 @@ class VerificationAuditRelationManager extends RelationManager
             ->size('sm')
             ->visible(function (RelationManager $livewire) {
                 $ticket = $livewire->getOwnerRecord();
-                if (! $ticket) {
+                if (! $ticket || ! $livewire->canModifyVerification()) {
                     return false;
                 }
 

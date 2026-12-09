@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Operations\MaintenanceRequestResource\Schemas;
 
+use App\Domain\Maintenance\Enums\MaintenanceExtensionStatus;
 use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
@@ -30,11 +31,23 @@ use Illuminate\Support\HtmlString;
 
 class MaintenanceRequestForm
 {
+    public static function isOverviewReadOnlyForCurrentUser(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return true;
+        }
+
+        return $user->hasRole('Operations Executive')
+            && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Demand Manager', 'admin']);
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
             Grid::make(3)
                 ->columnSpanFull()
+                ->disabled(fn () => static::isOverviewReadOnlyForCurrentUser())
                 ->schema([
                     // Main Left Column (2 Cols)
                     Grid::make(1)
@@ -661,6 +674,54 @@ class MaintenanceRequestForm
                                         ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
                                         ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
                                         ->helperText('Field staff responsible for coordinating and inspecting this ticket.'),
+                                ]),
+
+                            // ⏱ Resolution Time & Extensions
+                            Section::make('⏱ Resolution Time & Extensions')
+                                ->visible(fn ($record) => (bool) $record)
+                                ->schema([
+                                    Placeholder::make('extension_requests_summary')
+                                        ->hiddenLabel()
+                                        ->content(function ($record) {
+                                            if (! $record) {
+                                                return '';
+                                            }
+
+                                            $target = $record->recommended_days ? "{$record->recommended_days} day(s)" : 'Not Set';
+                                            $timeline = e($record->getDaysRemainingLabel());
+                                            $html = "<div style=\"font-size: 12px; margin-bottom: 8px;\"><strong>Target:</strong> {$target} &bull; <strong>Timeline:</strong> {$timeline}</div>";
+
+                                            $extensions = $record->extensionRequests()->with(['requestedBy', 'reviewedBy'])->limit(5)->get();
+                                            if ($extensions->isEmpty()) {
+                                                return new HtmlString($html.'<div style="font-size: 12px; color: #6b7280;">No extension requests submitted.</div>');
+                                            }
+
+                                            foreach ($extensions as $ext) {
+                                                $statusColor = match ($ext->status) {
+                                                    MaintenanceExtensionStatus::APPROVED => 'background: #dcfce7; color: #166534;',
+                                                    MaintenanceExtensionStatus::REJECTED => 'background: #fee2e2; color: #991b1b;',
+                                                    default => 'background: #fef3c7; color: #92400e;',
+                                                };
+                                                $statusLabel = e($ext->status?->getLabel() ?? 'Pending');
+                                                $reqBy = e($ext->requestedBy?->name ?? 'Staff');
+                                                $reason = e($ext->reason);
+                                                $notesHtml = $ext->review_notes
+                                                    ? '<div style="margin-top: 4px; color: #4b5563;"><em>Manager note: '.e($ext->review_notes).'</em></div>'
+                                                    : '';
+
+                                                $html .= "<div style=\"padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(128,128,128,0.2); margin-top: 6px; font-size: 12px;\">"
+                                                    ."<div style=\"display: flex; justify-content: space-between; align-items: center; gap: 6px;\">"
+                                                    ."<strong>+{$ext->requested_extra_days} day(s)</strong>"
+                                                    ."<span style=\"padding: 1px 6px; border-radius: 9999px; font-size: 10px; font-weight: 700; {$statusColor}\">{$statusLabel}</span>"
+                                                    .'</div>'
+                                                    ."<div style=\"color: #6b7280; margin-top: 2px;\">By {$reqBy}</div>"
+                                                    ."<div style=\"margin-top: 4px;\">{$reason}</div>"
+                                                    .$notesHtml
+                                                    .'</div>';
+                                            }
+
+                                            return new HtmlString($html);
+                                        }),
                                 ]),
 
                             // ✍️ Client Repair Acceptance Summary & Proof

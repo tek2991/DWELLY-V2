@@ -75,6 +75,18 @@ class MaintenanceRequestPolicy
         return $user->can('maintenance.sign_off') || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']);
     }
 
+    public function requestExtension(User $user, MaintenanceRequest $request): bool
+    {
+        return $user->can('maintenance.repair.supervise')
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Operations Executive']);
+    }
+
+    public function reviewExtension(User $user, MaintenanceRequest $request): bool
+    {
+        return $user->can('maintenance.sign_off')
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
+    }
+
     public function delete(User $user, MaintenanceRequest $request): bool
     {
         return $user->hasRole('Business Owner') || $user->hasRole('admin');

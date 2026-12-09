@@ -208,15 +208,85 @@ class OperationsDashboardTest extends TestCase
             'audit_number' => 'AUD-001',
             'audit_type' => \App\Domain\Audit\Enums\AuditType::PERIODIC,
             'status' => AuditStatus::PENDING_REVIEW,
+            'scheduled_at' => now()->subDays(5),
+            'recommended_days' => 2,
             'branch_id' => $this->branch->id,
         ]);
 
         $component = Livewire::actingAs($this->user)
             ->test(OperationsDashboard::class)
-            ->call('setTab', 'pipeline');
+            ->call('setTab', 'audits');
 
         $data = $component->instance()->getAuditsData();
         $this->assertEquals(1, $data['pending_review_count']);
+        $this->assertEquals(1, $data['overdue_count']);
+        $component->assertSee('Overdue');
+        $component->assertSee('3 days overdue');
+    }
+
+    public function test_extension_requests_appear_on_dashboard_and_can_be_approved(): void
+    {
+        $property = Property::create([
+            'building_name' => 'Cedar Extension Plaza',
+            'code' => 'PROP-CEP1',
+            'status' => 'Occupied',
+            'branch_id' => $this->branch->id,
+        ]);
+
+        $ticket = MaintenanceRequest::create([
+            'property_id' => $property->id,
+            'ticket_number' => 'TKT-EXT-01',
+            'title' => 'Roof Waterproofing',
+            'severity' => MaintenanceSeverity::HIGH,
+            'recommended_days' => 3,
+            'status' => MaintenanceStatus::IN_PROGRESS,
+            'branch_id' => $this->branch->id,
+        ]);
+
+        $mntExt = \App\Domain\Maintenance\Models\MaintenanceExtensionRequest::create([
+            'branch_id' => $this->branch->id,
+            'maintenance_request_id' => $ticket->id,
+            'current_recommended_days' => 3,
+            'requested_extra_days' => 2,
+            'proposed_total_days' => 5,
+            'reason' => 'Rain delayed curing.',
+            'requested_by_id' => $this->user->id,
+        ]);
+
+        $audit = Audit::create([
+            'property_id' => $property->id,
+            'audit_number' => 'AUD-EXT-01',
+            'audit_type' => \App\Domain\Audit\Enums\AuditType::PERIODIC,
+            'status' => AuditStatus::IN_PROGRESS,
+            'recommended_days' => 2,
+            'branch_id' => $this->branch->id,
+        ]);
+
+        $audExt = \App\Domain\Audit\Models\AuditExtensionRequest::create([
+            'branch_id' => $this->branch->id,
+            'audit_id' => $audit->id,
+            'current_recommended_days' => 2,
+            'requested_extra_days' => 3,
+            'proposed_total_days' => 5,
+            'reason' => 'Tenant unavailable.',
+            'requested_by_id' => $this->user->id,
+        ]);
+
+        Livewire::actingAs($this->user)
+            ->test(OperationsDashboard::class)
+            ->call('setTab', 'maintenance')
+            ->assertSee('Pending Resolution Extension Requests')
+            ->assertSee('TKT-EXT-01')
+            ->assertSee('Rain delayed curing.')
+            ->call('approveMaintenanceExtension', $mntExt->id)
+            ->call('setTab', 'audits')
+            ->assertSee('Pending Audit Extension Requests')
+            ->assertSee('AUD-EXT-01')
+            ->assertSee('Tenant unavailable.')
+            ->call('approveAuditExtension', $audExt->id);
+
+        $this->assertEquals(5, $ticket->fresh()->recommended_days);
+        $this->assertEquals(5, $audit->fresh()->recommended_days);
     }
 
     public function test_move_ins_and_deboardings_are_tracked(): void

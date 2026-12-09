@@ -42,10 +42,17 @@ class InspectAudit extends Page
     protected function getHeaderActions(): array
     {
         return [
+            EditAudit::makeApproveExtensionAction(fn () => $this->record),
+            EditAudit::makeRejectExtensionAction(fn () => $this->record),
+            EditAudit::makeRequestExtensionAction(fn () => $this->record)
+                ->button()
+                ->size('sm'),
+
             Action::make('pdfReport')
                 ->label('PDF Report')
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('gray')
+                ->size('sm')
                 ->modalHeading(fn () => "Inspection Report - {$this->record->audit_number}")
                 ->modalWidth(\Filament\Support\Enums\Width::SevenExtraLarge)
                 ->modalContent(fn () => view('components.audit-report-modal', ['audit' => $this->record]))
@@ -55,6 +62,7 @@ class InspectAudit extends Page
             Action::make('editDetails')
                 ->label('Edit Audit Details')
                 ->color('gray')
+                ->size('sm')
                 ->icon('heroicon-o-pencil-square')
                 ->visible(fn (): bool => auth()->user()?->can('update', $this->record) ?? false)
                 ->url(fn () => AuditResource::getUrl('edit', ['record' => $this->record])),

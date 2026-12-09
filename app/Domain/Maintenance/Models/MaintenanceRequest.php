@@ -432,6 +432,11 @@ class MaintenanceRequest extends DomainModel implements HasMedia
         return $this->morphMany(\App\Domain\Task\Models\Task::class, 'taskable');
     }
 
+    public function extensionRequests(): HasMany
+    {
+        return $this->hasMany(MaintenanceExtensionRequest::class, 'maintenance_request_id')->latest();
+    }
+
     public function getDueDate(): ?\Carbon\Carbon
     {
         if ($this->recommended_days === null || ! $this->created_at) {

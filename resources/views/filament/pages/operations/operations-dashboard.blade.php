@@ -391,6 +391,68 @@
                 </div>
             @endif
 
+            <!-- Pending Resolution Extension Requests -->
+            <x-filament::section>
+                <x-slot name="heading">
+                    <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="font-weight: 700; font-size: 0.9375rem;">Pending Resolution Extension Requests</span>
+                            @if(($maint['pending_extensions_count'] ?? 0) > 0)
+                                <span style="font-size: 0.6875rem; font-weight: 700; background: #dbeafe; color: #1d4ed8; padding: 0.125rem 0.5rem; border-radius: 9999px;">
+                                    {{ $maint['pending_extensions_count'] }} Pending
+                                </span>
+                            @endif
+                        </div>
+                    </div>
+                </x-slot>
+
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; text-align: left; border-collapse: collapse; font-size: 0.8125rem;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid #e2e8f0; color: #64748b;">
+                                <th style="padding: 0.625rem 0.5rem;">Ticket #</th>
+                                <th style="padding: 0.625rem 0.5rem;">Property</th>
+                                <th style="padding: 0.625rem 0.5rem;">Requested By</th>
+                                <th style="padding: 0.625rem 0.5rem;">Extension</th>
+                                <th style="padding: 0.625rem 0.5rem;">Reason</th>
+                                <th style="padding: 0.625rem 0.5rem; text-align: right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($maint['pending_extensions'] as $ext)
+                                <tr style="border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 0.625rem 0.5rem; font-weight: 700; color: #0f172a;">{{ $ext->maintenanceRequest?->ticket_number ?? '—' }}</td>
+                                    <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $ext->maintenanceRequest?->property?->building_name ?? 'N/A' }}</td>
+                                    <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $ext->requestedBy?->name ?? '—' }}</td>
+                                    <td style="padding: 0.625rem 0.5rem;">
+                                        <span style="font-size: 0.6875rem; font-weight: 700; background: #fef3c7; color: #b45309; padding: 0.125rem 0.5rem; border-radius: 9999px;">
+                                            +{{ $ext->requested_extra_days }}d (to {{ $ext->proposed_total_days }}d)
+                                        </span>
+                                    </td>
+                                    <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ \Illuminate\Support\Str::limit($ext->reason, 45) }}</td>
+                                    <td style="padding: 0.625rem 0.5rem; text-align: right;">
+                                        <div style="display: inline-flex; align-items: center; gap: 0.5rem;">
+                                            @if($ext->maintenanceRequest && auth()->user()?->can('reviewExtension', $ext->maintenanceRequest))
+                                                <button type="button" wire:click="approveMaintenanceExtension('{{ $ext->id }}')" style="font-size: 0.75rem; font-weight: 700; color: #16a34a; background: #dcfce7; border: none; padding: 0.25rem 0.5rem; border-radius: 0.375rem; cursor: pointer;">
+                                                    Approve
+                                                </button>
+                                            @endif
+                                            @if($ext->maintenanceRequest)
+                                                <a href="{{ \App\Filament\Resources\Operations\MaintenanceRequestResource::getUrl('edit', ['record' => $ext->maintenanceRequest]) }}" style="font-size: 0.75rem; font-weight: 600; color: #0284c7; text-decoration: none;">Review</a>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6" style="padding: 1.25rem; text-align: center; color: #64748b;">No pending resolution extension requests.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </x-filament::section>
+
             <!-- Days Grouping Cards -->
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.875rem;">
                 <div style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 0.75rem; padding: 1rem 1.25rem;">
@@ -562,23 +624,92 @@
                 $audits = $this->getAuditsData();
             @endphp
 
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.875rem;">
-                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem 1.25rem;">
-                    <div style="font-size: 0.6875rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Pending Review & Sign-off</div>
-                    <div style="font-size: 1.625rem; font-weight: 800; color: #7e22ce; margin-top: 0.25rem;">{{ $audits['pending_review_count'] }}</div>
-                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">Field submissions awaiting manager approval</div>
+            <!-- Pending Audit Extension Requests -->
+            <x-filament::section>
+                <x-slot name="heading">
+                    <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="font-weight: 700; font-size: 0.9375rem;">Pending Audit Extension Requests</span>
+                            @if(($audits['pending_extensions_count'] ?? 0) > 0)
+                                <span style="font-size: 0.6875rem; font-weight: 700; background: #dbeafe; color: #1d4ed8; padding: 0.125rem 0.5rem; border-radius: 9999px;">
+                                    {{ $audits['pending_extensions_count'] }} Pending
+                                </span>
+                            @endif
+                        </div>
+                    </div>
+                </x-slot>
+
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; text-align: left; border-collapse: collapse; font-size: 0.8125rem;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid #e2e8f0; color: #64748b;">
+                                <th style="padding: 0.625rem 0.5rem;">Audit #</th>
+                                <th style="padding: 0.625rem 0.5rem;">Property</th>
+                                <th style="padding: 0.625rem 0.5rem;">Requested By</th>
+                                <th style="padding: 0.625rem 0.5rem;">Extension</th>
+                                <th style="padding: 0.625rem 0.5rem;">Reason</th>
+                                <th style="padding: 0.625rem 0.5rem; text-align: right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($audits['pending_extensions'] as $ext)
+                                <tr style="border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 0.625rem 0.5rem; font-weight: 700; color: #0f172a;">{{ $ext->audit?->audit_number ?? '—' }}</td>
+                                    <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $ext->audit?->property?->building_name ?? 'N/A' }}</td>
+                                    <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $ext->requestedBy?->name ?? '—' }}</td>
+                                    <td style="padding: 0.625rem 0.5rem;">
+                                        <span style="font-size: 0.6875rem; font-weight: 700; background: #fef3c7; color: #b45309; padding: 0.125rem 0.5rem; border-radius: 9999px;">
+                                            +{{ $ext->requested_extra_days }}d (to {{ $ext->proposed_total_days }}d)
+                                        </span>
+                                    </td>
+                                    <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ \Illuminate\Support\Str::limit($ext->reason, 45) }}</td>
+                                    <td style="padding: 0.625rem 0.5rem; text-align: right;">
+                                        <div style="display: inline-flex; align-items: center; gap: 0.5rem;">
+                                            @if($ext->audit && auth()->user()?->can('reviewExtension', $ext->audit))
+                                                <button type="button" wire:click="approveAuditExtension('{{ $ext->id }}')" style="font-size: 0.75rem; font-weight: 700; color: #16a34a; background: #dcfce7; border: none; padding: 0.25rem 0.5rem; border-radius: 0.375rem; cursor: pointer;">
+                                                    Approve
+                                                </button>
+                                            @endif
+                                            @if($ext->audit)
+                                                <a href="{{ \App\Filament\Resources\Operations\AuditResource::getUrl('edit', ['record' => $ext->audit]) }}" style="font-size: 0.75rem; font-weight: 600; color: #0284c7; text-decoration: none;">Review</a>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6" style="padding: 1.25rem; text-align: center; color: #64748b;">No pending audit extension requests.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </x-filament::section>
+
+            <!-- Days Grouping Cards -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.875rem;">
+                <div style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 0.75rem; padding: 1rem 1.25rem;">
+                    <div style="font-size: 0.6875rem; font-weight: 700; color: #be123c; text-transform: uppercase;">Overdue</div>
+                    <div style="font-size: 1.625rem; font-weight: 800; color: #9f1239; margin-top: 0.25rem;">{{ $audits['overdue_count'] }}</div>
+                    <div style="font-size: 0.75rem; color: #e11d48; margin-top: 0.25rem;">Past recommended days</div>
                 </div>
 
-                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem 1.25rem;">
-                    <div style="font-size: 0.6875rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Conducted This Month</div>
-                    <div style="font-size: 1.625rem; font-weight: 800; color: #0f172a; margin-top: 0.25rem;">{{ $audits['total_this_month'] }}</div>
-                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">Move-in, move-out & routine checks</div>
+                <div style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 0.75rem; padding: 1rem 1.25rem;">
+                    <div style="font-size: 0.6875rem; font-weight: 700; color: #c2410c; text-transform: uppercase;">Due Soon (0–2 Days)</div>
+                    <div style="font-size: 1.625rem; font-weight: 800; color: #9a3412; margin-top: 0.25rem;">{{ $audits['due_soon_count'] }}</div>
+                    <div style="font-size: 0.75rem; color: #ea580c; margin-top: 0.25rem;">Due today or within 2 days</div>
                 </div>
 
-                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem 1.25rem;">
-                    <div style="font-size: 0.6875rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Approved & Signed Off</div>
-                    <div style="font-size: 1.625rem; font-weight: 800; color: #059669; margin-top: 0.25rem;">{{ $audits['completed_this_month'] }}</div>
-                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">Fully processed audits</div>
+                <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 0.75rem; padding: 1rem 1.25rem;">
+                    <div style="font-size: 0.6875rem; font-weight: 700; color: #1d4ed8; text-transform: uppercase;">This Week (3–7 Days)</div>
+                    <div style="font-size: 1.625rem; font-weight: 800; color: #1e40af; margin-top: 0.25rem;">{{ $audits['this_week_count'] }}</div>
+                    <div style="font-size: 0.75rem; color: #2563eb; margin-top: 0.25rem;">3 to 7 days remaining</div>
+                </div>
+
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem 1.25rem;">
+                    <div style="font-size: 0.6875rem; font-weight: 700; color: #475569; text-transform: uppercase;">7+ Days / Unscheduled</div>
+                    <div style="font-size: 1.625rem; font-weight: 800; color: #0f172a; margin-top: 0.25rem;">{{ $audits['later_or_unset_count'] }}</div>
+                    <div style="font-size: 0.75rem; color: #64748b; margin-top: 0.25rem;">More than 7 days or no target</div>
                 </div>
             </div>
 
@@ -598,6 +729,7 @@
                                 <th style="padding: 0.625rem 0.5rem;">Audit #</th>
                                 <th style="padding: 0.625rem 0.5rem;">Property</th>
                                 <th style="padding: 0.625rem 0.5rem;">Audit Type</th>
+                                <th style="padding: 0.625rem 0.5rem;">Days Left / Overdue</th>
                                 <th style="padding: 0.625rem 0.5rem;">Inspector</th>
                                 <th style="padding: 0.625rem 0.5rem;">Status</th>
                                 <th style="padding: 0.625rem 0.5rem; text-align: right;">Action</th>
@@ -605,12 +737,27 @@
                         </thead>
                         <tbody>
                             @forelse ($audits['pending_audits'] as $audit)
+                                @php
+                                    $auditDaysRemaining = $audit->getDaysRemaining();
+                                    $auditDaysBadgeStyle = $auditDaysRemaining === null
+                                        ? 'background: #f1f5f9; color: #64748b;'
+                                        : ($auditDaysRemaining < 0
+                                            ? 'background: #fee2e2; color: #dc2626;'
+                                            : ($auditDaysRemaining <= 1
+                                                ? 'background: #ffedd5; color: #ea580c;'
+                                                : 'background: #dcfce7; color: #16a34a;'));
+                                @endphp
                                 <tr style="border-bottom: 1px solid #f1f5f9;">
                                     <td style="padding: 0.625rem 0.5rem; font-weight: 700; color: #0f172a;">{{ $audit->audit_number }}</td>
                                     <td style="padding: 0.625rem 0.5rem; font-weight: 600; color: #1e293b;">{{ $audit->property?->building_name ?? 'N/A' }}</td>
                                     <td style="padding: 0.625rem 0.5rem;">
                                         <span style="font-size: 0.6875rem; font-weight: 700; background: #e0f2fe; color: #0369a1; padding: 0.125rem 0.5rem; border-radius: 9999px;">
                                             {{ $audit->audit_type }}
+                                        </span>
+                                    </td>
+                                    <td style="padding: 0.625rem 0.5rem;">
+                                        <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 9999px; {{ $auditDaysBadgeStyle }}">
+                                            {{ $audit->getDaysRemainingLabel() }}
                                         </span>
                                     </td>
                                     <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $audit->inspector?->name ?? 'Unassigned' }}</td>
@@ -627,7 +774,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" style="padding: 1.5rem; text-align: center; color: #64748b;">No audits currently awaiting review.</td>
+                                    <td colspan="7" style="padding: 1.5rem; text-align: center; color: #64748b;">No audits currently awaiting review.</td>
                                 </tr>
                             @endforelse
                         </tbody>

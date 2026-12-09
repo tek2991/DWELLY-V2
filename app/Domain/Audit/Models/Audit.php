@@ -9,6 +9,7 @@ use App\Domain\Audit\Enums\ItemStatus;
 use App\Domain\Property\Models\Property;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 use Spatie\Activitylog\LogOptions;
@@ -36,6 +37,7 @@ class Audit extends DomainModel implements HasMedia
         'reference_audit_id',
         'inspector_id',
         'scheduled_at',
+        'recommended_days',
         'completed_at',
         'completed_by_id',
         'approved_at',
@@ -59,6 +61,7 @@ class Audit extends DomainModel implements HasMedia
         'audit_type' => AuditType::class,
         'status' => AuditStatus::class,
         'scheduled_at' => 'datetime',
+        'recommended_days' => 'integer',
         'completed_at' => 'datetime',
         'approved_at' => 'datetime',
         'submitted_at' => 'datetime',
@@ -71,7 +74,7 @@ class Audit extends DomainModel implements HasMedia
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['status', 'is_locked'])
+            ->logOnly(['status', 'is_locked', 'recommended_days'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }
@@ -262,5 +265,58 @@ class Audit extends DomainModel implements HasMedia
     public function isImmutable(): bool
     {
         return $this->is_locked || in_array($this->status, [AuditStatus::APPROVED, AuditStatus::COMPLETED]);
+    }
+
+    public function extensionRequests(): HasMany
+    {
+        return $this->hasMany(AuditExtensionRequest::class, 'audit_id')->latest();
+    }
+
+    public function getDueDate(): ?\Carbon\Carbon
+    {
+        if ($this->recommended_days === null) {
+            return null;
+        }
+
+        $startDate = $this->scheduled_at ?? $this->created_at;
+        if (! $startDate) {
+            return null;
+        }
+
+        return $startDate->copy()->startOfDay()->addDays((int) $this->recommended_days);
+    }
+
+    public function getDaysRemaining(): ?int
+    {
+        $dueDate = $this->getDueDate();
+        if (! $dueDate) {
+            return null;
+        }
+
+        $referenceDate = in_array($this->status, [AuditStatus::COMPLETED, AuditStatus::APPROVED])
+            ? ($this->completed_at ?? $this->approved_at ?? now())
+            : now();
+
+        return (int) $referenceDate->copy()->startOfDay()->diffInDays($dueDate, false);
+    }
+
+    public function getDaysRemainingLabel(): string
+    {
+        $days = $this->getDaysRemaining();
+        if ($days === null) {
+            return '—';
+        }
+
+        if ($days === 0) {
+            return 'Due today';
+        }
+
+        if ($days > 0) {
+            return $days === 1 ? '1 day left' : "{$days} days left";
+        }
+
+        $overdue = abs($days);
+
+        return $overdue === 1 ? '1 day overdue' : "{$overdue} days overdue";
     }
 }

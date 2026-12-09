@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Operations;
 
+use App\Domain\Audit\Enums\AuditExtensionStatus;
 use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Enums\AuditType;
 use App\Domain\Audit\Models\Audit;
@@ -143,6 +144,17 @@ class AuditResource extends Resource
 
                             Forms\Components\DatePicker::make('scheduled_at')
                                 ->label('Scheduled Date'),
+
+                            Forms\Components\TextInput::make('recommended_days')
+                                ->label('Recommended Days')
+                                ->numeric()
+                                ->minValue(1)
+                                ->maxValue(365)
+                                ->suffix('days')
+                                ->placeholder('e.g. 3')
+                                ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
+                                ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
+                                ->helperText('Target number of days to complete this audit.'),
                         ])->columns(2),
 
                     Section::make('Notes')
@@ -182,6 +194,53 @@ class AuditResource extends Resource
                                 ->label('Approved By')
                                 ->content(fn (?Audit $record): ?string => $record?->approvedBy?->name ?? '-')
                                 ->visible(fn (?Audit $record) => $record && $record->approved_at),
+                        ]),
+
+                    Section::make('⏱ Resolution Time & Extensions')
+                        ->visible(fn (?Audit $record) => (bool) $record)
+                        ->schema([
+                            Forms\Components\Placeholder::make('audit_extension_requests_summary')
+                                ->hiddenLabel()
+                                ->content(function (?Audit $record): HtmlString {
+                                    if (! $record) {
+                                        return new HtmlString('');
+                                    }
+
+                                    $target = $record->recommended_days ? "{$record->recommended_days} day(s)" : 'Not Set';
+                                    $timeline = e($record->getDaysRemainingLabel());
+                                    $html = "<div style=\"font-size: 12px; margin-bottom: 8px;\"><strong>Target:</strong> {$target} &bull; <strong>Timeline:</strong> {$timeline}</div>";
+
+                                    $extensions = $record->extensionRequests()->with(['requestedBy', 'reviewedBy'])->limit(5)->get();
+                                    if ($extensions->isEmpty()) {
+                                        return new HtmlString($html.'<div style="font-size: 12px; color: #6b7280;">No extension requests submitted.</div>');
+                                    }
+
+                                    foreach ($extensions as $ext) {
+                                        $statusColor = match ($ext->status) {
+                                            AuditExtensionStatus::APPROVED => 'background: #dcfce7; color: #166534;',
+                                            AuditExtensionStatus::REJECTED => 'background: #fee2e2; color: #991b1b;',
+                                            default => 'background: #fef3c7; color: #92400e;',
+                                        };
+                                        $statusLabel = e($ext->status?->getLabel() ?? 'Pending');
+                                        $reqBy = e($ext->requestedBy?->name ?? 'Staff');
+                                        $reason = e($ext->reason);
+                                        $notesHtml = $ext->review_notes
+                                            ? '<div style="margin-top: 4px; color: #4b5563;"><em>Manager note: '.e($ext->review_notes).'</em></div>'
+                                            : '';
+
+                                        $html .= "<div style=\"padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(128,128,128,0.2); margin-top: 6px; font-size: 12px;\">"
+                                            ."<div style=\"display: flex; justify-content: space-between; align-items: center; gap: 6px;\">"
+                                            ."<strong>+{$ext->requested_extra_days} day(s)</strong>"
+                                            ."<span style=\"padding: 1px 6px; border-radius: 9999px; font-size: 10px; font-weight: 700; {$statusColor}\">{$statusLabel}</span>"
+                                            .'</div>'
+                                            ."<div style=\"color: #6b7280; margin-top: 2px;\">By {$reqBy}</div>"
+                                            ."<div style=\"margin-top: 4px;\">{$reason}</div>"
+                                            .$notesHtml
+                                            .'</div>';
+                                    }
+
+                                    return new HtmlString($html);
+                                }),
                         ]),
                 ])->columnSpan(['lg' => 1]),
             ])
@@ -244,6 +303,28 @@ class AuditResource extends Resource
                 Tables\Columns\TextColumn::make('scheduled_at')
                     ->date()
                     ->sortable(),
+                Tables\Columns\TextColumn::make('days_remaining')
+                    ->label('Timeline')
+                    ->state(fn (Audit $record) => $record->getDaysRemainingLabel())
+                    ->badge()
+                    ->color(function (Audit $record) {
+                        if (in_array($record->status, [AuditStatus::COMPLETED, AuditStatus::APPROVED])) {
+                            return 'gray';
+                        }
+                        $days = $record->getDaysRemaining();
+                        if ($days === null) {
+                            return 'gray';
+                        }
+                        if ($days < 0) {
+                            return 'danger';
+                        }
+                        if ($days <= 1) {
+                            return 'warning';
+                        }
+
+                        return 'success';
+                    })
+                    ->description(fn (Audit $record) => $record->recommended_days ? "Target: {$record->recommended_days}d" : null),
                 Tables\Columns\TextColumn::make('updated_at')
                     ->label('Last Updated')
                     ->dateTime()
