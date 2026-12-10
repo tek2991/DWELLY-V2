@@ -31,9 +31,19 @@ class ManageClientQuotation extends EditRecord
     {
         parent::mount($record);
 
-        if ($this->getRecord()?->maintenanceRequest?->payer_type?->isDwellyAbsorbed()) {
-            redirect(ManageQuotationWorkOrders::getUrl(['record' => $this->getRecord()]));
+        $quote = $this->getRecord();
+
+        if ($quote?->maintenanceRequest?->payer_type?->isDwellyAbsorbed()) {
+            redirect(ManageQuotationWorkOrders::getUrl(['record' => $quote]));
+
+            return;
         }
+
+        abort_unless(
+            $quote && (auth()->user()?->can('applyMargin', $quote) ?? false),
+            403,
+            'Quotation & Pricing is restricted to Accountant, City Manager, and Business Owner.'
+        );
     }
 
     protected function getFormActions(): array

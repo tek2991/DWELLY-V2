@@ -44,17 +44,22 @@ class MaintenanceQuotationPolicy
 
     public function create(User $user): bool
     {
-        return $user->can('maintenance.margin.apply') || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
+        return $user->can('maintenance.quote.collect')
+            || $user->can('maintenance.margin.apply')
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']);
     }
 
     public function update(User $user, MaintenanceClientQuote $quote): bool
     {
-        return $user->can('maintenance.margin.apply') || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
+        return $user->can('maintenance.quote.collect')
+            || $user->can('maintenance.margin.apply')
+            || $user->can('maintenance.work_order.issue')
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Accountant']);
     }
 
     public function applyMargin(User $user, MaintenanceClientQuote $quote): bool
     {
-        return $user->can('maintenance.margin.apply') || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
+        return $user->can('maintenance.margin.apply') || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant']);
     }
 
     public function viewMargin(User $user, MaintenanceClientQuote $quote): bool

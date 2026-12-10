@@ -6,6 +6,10 @@ use App\Domain\Agreement\Enums\DeboardingStatus;
 use App\Domain\Agreement\Models\TenancyAgreement;
 use App\Domain\Agreement\Models\TenantDeboarding;
 use App\Domain\Finance\Models\OwnerPayout;
+use App\Domain\Maintenance\Enums\MaintenanceStatus;
+use App\Domain\Maintenance\Enums\PayerType;
+use App\Domain\Maintenance\Models\MaintenanceClientQuote;
+use App\Domain\Maintenance\Models\MaintenanceRequest;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
@@ -89,11 +93,13 @@ class FinancialDashboard extends Page
             ->where('balance_due', '>', 0)
             ->count();
 
+        $pendingQuotesCount = $this->getPendingQuotationsCount();
+
         return [
             'rent_aging' => $unpaidRentCount,
             'payouts' => $pendingPayoutsCount,
             'deposits' => $activeDepositsCount,
-            'maintenance' => $openMaintenanceBillsCount,
+            'maintenance' => $openMaintenanceBillsCount + $pendingQuotesCount,
         ];
     }
 
@@ -318,11 +324,87 @@ class FinancialDashboard extends Page
             ->limit(10)
             ->get();
 
+        // 1. Draft client quotations awaiting pricing & PDF generation (exclude Dwelly-absorbed)
+        $draftQuotes = MaintenanceClientQuote::query()
+            ->where('status', 'draft')
+            ->whereHas('maintenanceRequest', function ($q) {
+                $q->where('is_direct_vendor', false)
+                    ->whereNotIn('status', [
+                        MaintenanceStatus::RESOLVED->value,
+                        MaintenanceStatus::CLOSED->value,
+                        MaintenanceStatus::CANCELLED->value,
+                    ])
+                    ->where(function ($pq) {
+                        $pq->whereNull('payer_type')
+                            ->orWhere('payer_type', '!=', PayerType::DWELLY->value);
+                    });
+            })
+            ->with(['maintenanceRequest.property', 'maintenanceRequest.vendorQuotes'])
+            ->latest('created_at')
+            ->limit(15)
+            ->get();
+
+        // 2. Maintenance requests awaiting quotation creation (no non-archived quote yet)
+        $ticketsNeedingQuote = MaintenanceRequest::query()
+            ->where('is_direct_vendor', false)
+            ->whereNotNull('payer_type')
+            ->where('payer_type', '!=', PayerType::DWELLY->value)
+            ->whereNotIn('status', [
+                MaintenanceStatus::RESOLVED->value,
+                MaintenanceStatus::CLOSED->value,
+                MaintenanceStatus::CANCELLED->value,
+            ])
+            ->whereDoesntHave('clientQuotes', function ($q) {
+                $q->where('status', '!=', 'archived');
+            })
+            ->with(['property', 'vendorQuotes'])
+            ->latest('created_at')
+            ->limit(15)
+            ->get();
+
         return [
             'total_invoiced' => $totalInvoiced,
             'total_collected' => $totalCollected,
             'total_pending' => $totalPending,
             'invoices' => $recentMaintenanceInvoices,
+            'draft_quotes' => $draftQuotes,
+            'tickets_needing_quote' => $ticketsNeedingQuote,
+            'pending_quotations_count' => $draftQuotes->count() + $ticketsNeedingQuote->count(),
         ];
+    }
+
+    protected function getPendingQuotationsCount(): int
+    {
+        $draftQuotesCount = MaintenanceClientQuote::query()
+            ->where('status', 'draft')
+            ->whereHas('maintenanceRequest', function ($q) {
+                $q->where('is_direct_vendor', false)
+                    ->whereNotIn('status', [
+                        MaintenanceStatus::RESOLVED->value,
+                        MaintenanceStatus::CLOSED->value,
+                        MaintenanceStatus::CANCELLED->value,
+                    ])
+                    ->where(function ($pq) {
+                        $pq->whereNull('payer_type')
+                            ->orWhere('payer_type', '!=', PayerType::DWELLY->value);
+                    });
+            })
+            ->count();
+
+        $ticketsNeedingQuoteCount = MaintenanceRequest::query()
+            ->where('is_direct_vendor', false)
+            ->whereNotNull('payer_type')
+            ->where('payer_type', '!=', PayerType::DWELLY->value)
+            ->whereNotIn('status', [
+                MaintenanceStatus::RESOLVED->value,
+                MaintenanceStatus::CLOSED->value,
+                MaintenanceStatus::CANCELLED->value,
+            ])
+            ->whereDoesntHave('clientQuotes', function ($q) {
+                $q->where('status', '!=', 'archived');
+            })
+            ->count();
+
+        return $draftQuotesCount + $ticketsNeedingQuoteCount;
     }
 }

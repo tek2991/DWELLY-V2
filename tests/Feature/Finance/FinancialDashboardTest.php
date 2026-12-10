@@ -3,12 +3,19 @@
 namespace Tests\Feature\Finance;
 
 use App\Domain\Agreement\Models\TenancyAgreement;
+use App\Domain\Auth\Enums\RoleName;
 use App\Domain\Finance\Models\OwnerPayout;
+use App\Domain\Maintenance\Enums\MaintenanceSeverity;
+use App\Domain\Maintenance\Enums\MaintenanceStatus;
+use App\Domain\Maintenance\Enums\PayerType;
+use App\Domain\Maintenance\Models\MaintenanceClientQuote;
+use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Party\Models\Party;
 use App\Domain\Property\Models\Property;
 use App\Filament\Pages\Billing\FinancialDashboard;
 use App\Models\Branch;
 use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tek2991\Accounting\Database\Seeders\DefaultChartOfAccountsSeeder;
@@ -30,6 +37,7 @@ class FinancialDashboardTest extends TestCase
         parent::setUp();
 
         $this->seed(DefaultChartOfAccountsSeeder::class);
+        $this->seed(RolesAndPermissionsSeeder::class);
 
         $org = Organization::create([
             'name' => 'Dwelly Living Private Limited',
@@ -45,6 +53,7 @@ class FinancialDashboardTest extends TestCase
         ]);
 
         $this->user = User::factory()->create();
+        $this->user->assignRole(RoleName::ACCOUNTANT->value);
         $this->user->branches()->attach($this->branch->id);
     }
 
@@ -204,5 +213,63 @@ class FinancialDashboardTest extends TestCase
         $dep = $component->instance()->getDepositsData();
         $this->assertEquals(80000.0, $dep['active_deposits_total']);
         $this->assertEquals(1, $dep['active_deposits_count']);
+    }
+
+    public function test_maintenance_tab_shows_quotations_needing_creation_and_pricing(): void
+    {
+        $property = Property::create([
+            'building_name' => 'Finance Plaza',
+            'code' => 'PROP-FP1',
+            'status' => 'Occupied',
+            'branch_id' => $this->branch->id,
+        ]);
+
+        // 1. Ticket needing quotation creation
+        MaintenanceRequest::create([
+            'branch_id' => $this->branch->id,
+            'property_id' => $property->id,
+            'ticket_number' => 'TKT-FIN-01',
+            'title' => 'Water Pump Motor Repair',
+            'severity' => MaintenanceSeverity::HIGH,
+            'status' => MaintenanceStatus::VENDOR_QUOTES_COLLECTION,
+            'payer_type' => PayerType::OWNER,
+            'is_direct_vendor' => false,
+        ]);
+
+        // 2. Ticket with draft quotation needing pricing
+        $ticketWithDraft = MaintenanceRequest::create([
+            'branch_id' => $this->branch->id,
+            'property_id' => $property->id,
+            'ticket_number' => 'TKT-FIN-02',
+            'title' => 'Balcony Railing Welding',
+            'severity' => MaintenanceSeverity::MEDIUM,
+            'status' => MaintenanceStatus::VENDOR_QUOTES_COLLECTION,
+            'payer_type' => PayerType::TENANT,
+            'is_direct_vendor' => false,
+        ]);
+
+        MaintenanceClientQuote::create([
+            'maintenance_request_id' => $ticketWithDraft->id,
+            'quote_number' => 'MCQ-FIN-02',
+            'status' => 'draft',
+            'total_amount' => 0,
+        ]);
+
+        $component = Livewire::actingAs($this->user)
+            ->test(FinancialDashboard::class)
+            ->call('setTab', 'maintenance');
+
+        $mf = $component->instance()->getMaintenanceFinancialData();
+        $this->assertEquals(2, $mf['pending_quotations_count']);
+        $this->assertCount(1, $mf['draft_quotes']);
+        $this->assertCount(1, $mf['tickets_needing_quote']);
+
+        $component->assertSee('Maintenance Quotations To Create & Price')
+            ->assertSee('TKT-FIN-01')
+            ->assertSee('Water Pump Motor Repair')
+            ->assertSee('MCQ-FIN-02')
+            ->assertSee('Balcony Railing Welding')
+            ->assertSee('Set Pricing')
+            ->assertSee('Prepare Quotation');
     }
 }

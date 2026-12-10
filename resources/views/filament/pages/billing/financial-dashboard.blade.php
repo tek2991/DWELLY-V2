@@ -402,7 +402,98 @@
                     <div style="font-size: 1.5rem; font-weight: 800; color: #d97706; margin-top: 0.25rem;">₹{{ number_format($mf['total_pending'], 2) }}</div>
                     <div style="font-size: 0.75rem; color: #d97706; margin-top: 0.25rem;">To offset against payout/rent</div>
                 </div>
+
+                <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 0.75rem; padding: 1.125rem 1.25rem;">
+                    <div style="font-size: 0.6875rem; font-weight: 700; color: #b45309; text-transform: uppercase;">Quotations To Create / Price</div>
+                    <div style="font-size: 1.5rem; font-weight: 800; color: #92400e; margin-top: 0.25rem;">{{ $mf['pending_quotations_count'] }}</div>
+                    <div style="font-size: 0.75rem; color: #b45309; margin-top: 0.25rem;">Tickets &amp; drafts awaiting pricing</div>
+                </div>
             </div>
+
+            <!-- Quotations To Create / Price -->
+            <x-filament::section>
+                <x-slot name="heading">
+                    <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="font-weight: 700; font-size: 0.9375rem;">Maintenance Quotations To Create &amp; Price</span>
+                            @if(($mf['pending_quotations_count'] ?? 0) > 0)
+                                <span style="font-size: 0.6875rem; font-weight: 700; background: #fef3c7; color: #b45309; padding: 0.125rem 0.5rem; border-radius: 9999px;">
+                                    {{ $mf['pending_quotations_count'] }} Pending
+                                </span>
+                            @endif
+                        </div>
+                        <a href="{{ \App\Filament\Resources\Billing\MaintenanceQuotationResource::getUrl('index') }}" style="font-size: 0.75rem; color: #0284c7; text-decoration: none; font-weight: 600;">View All Quotations &rarr;</a>
+                    </div>
+                </x-slot>
+
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; text-align: left; border-collapse: collapse; font-size: 0.8125rem;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid #e2e8f0; color: #64748b;">
+                                <th style="padding: 0.625rem 0.5rem;">Ticket / Quote #</th>
+                                <th style="padding: 0.625rem 0.5rem;">Issue &amp; Property</th>
+                                <th style="padding: 0.625rem 0.5rem;">Payer</th>
+                                <th style="padding: 0.625rem 0.5rem;">Vendor Quotes</th>
+                                <th style="padding: 0.625rem 0.5rem;">Stage</th>
+                                <th style="padding: 0.625rem 0.5rem; text-align: right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($mf['draft_quotes'] as $dq)
+                                @php
+                                    $req = $dq->maintenanceRequest;
+                                @endphp
+                                <tr style="border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 0.625rem 0.5rem;">
+                                        <div style="font-weight: 700; color: #0f172a;">{{ $dq->quote_number }}</div>
+                                        <div style="font-size: 0.6875rem; color: #64748b;">{{ $req?->ticket_number }}</div>
+                                    </td>
+                                    <td style="padding: 0.625rem 0.5rem;">
+                                        <div style="font-weight: 600; color: #1e293b;">{{ $req?->title ?? 'Maintenance Request' }}</div>
+                                        <div style="font-size: 0.6875rem; color: #64748b;">{{ $req?->property?->building_name ?? 'N/A' }}</div>
+                                    </td>
+                                    <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $req?->payer_type?->getLabel() ?? '—' }}</td>
+                                    <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $req?->vendorQuotes?->count() ?? 0 }} quote(s)</td>
+                                    <td style="padding: 0.625rem 0.5rem;">
+                                        <span style="font-size: 0.6875rem; font-weight: 600; color: #b45309; background: #fef3c7; padding: 0.125rem 0.5rem; border-radius: 9999px;">
+                                            Draft – Needs Pricing
+                                        </span>
+                                    </td>
+                                    <td style="padding: 0.625rem 0.5rem; text-align: right;">
+                                        <a href="{{ \App\Filament\Resources\Billing\MaintenanceQuotationResource::getUrl('pricing', ['record' => $dq]) }}" style="font-weight: 700; color: #0284c7; text-decoration: none;">Set Pricing &rarr;</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+
+                            @foreach ($mf['tickets_needing_quote'] as $tq)
+                                <tr style="border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 0.625rem 0.5rem; font-weight: 700; color: #0f172a;">{{ $tq->ticket_number }}</td>
+                                    <td style="padding: 0.625rem 0.5rem;">
+                                        <div style="font-weight: 600; color: #1e293b;">{{ $tq->title }}</div>
+                                        <div style="font-size: 0.6875rem; color: #64748b;">{{ $tq->property?->building_name ?? 'N/A' }}</div>
+                                    </td>
+                                    <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $tq->payer_type?->getLabel() ?? '—' }}</td>
+                                    <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $tq->vendorQuotes?->count() ?? 0 }} quote(s)</td>
+                                    <td style="padding: 0.625rem 0.5rem;">
+                                        <span style="font-size: 0.6875rem; font-weight: 600; color: #1d4ed8; background: #dbeafe; padding: 0.125rem 0.5rem; border-radius: 9999px;">
+                                            Needs Quotation Job
+                                        </span>
+                                    </td>
+                                    <td style="padding: 0.625rem 0.5rem; text-align: right;">
+                                        <a href="{{ \App\Filament\Resources\Operations\MaintenanceRequestResource::getUrl('edit', ['record' => $tq]) }}" style="font-weight: 700; color: #2563eb; text-decoration: none;">Prepare Quotation &rarr;</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+
+                            @if($mf['draft_quotes']->isEmpty() && $mf['tickets_needing_quote']->isEmpty())
+                                <tr>
+                                    <td colspan="6" style="padding: 1.5rem; text-align: center; color: #64748b;">No maintenance quotations pending creation or pricing.</td>
+                                </tr>
+                            @endif
+                        </tbody>
+                    </table>
+                </div>
+            </x-filament::section>
 
             <!-- Maintenance Invoices Table -->
             <x-filament::section>

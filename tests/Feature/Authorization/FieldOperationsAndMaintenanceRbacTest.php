@@ -225,15 +225,16 @@ class FieldOperationsAndMaintenanceRbacTest extends TestCase
         $this->assertFalse($this->opsExecutive->can('applyMargin', $quote));
         $this->assertFalse($this->opsExecutive->can('viewMargin', $quote));
 
-        // Operations Manager: Can set margins and review quotations
+        // Operations Manager: Can manage vendor quotes/work orders, but CANNOT apply client margins/pricing
         $this->assertTrue($this->opsManager->can('viewAny', MaintenanceClientQuote::class));
-        $this->assertTrue($this->opsManager->can('applyMargin', $quote));
+        $this->assertTrue($this->opsManager->can('update', $quote));
+        $this->assertFalse($this->opsManager->can('applyMargin', $quote));
         $this->assertTrue($this->opsManager->can('viewMargin', $quote));
 
-        // Accountant: Can review gross profit margin for AP accrual tracking
+        // Accountant: Can view and apply client quotation pricing/margins
         $this->assertTrue($this->accountant->can('viewAny', MaintenanceClientQuote::class));
         $this->assertTrue($this->accountant->can('viewMargin', $quote));
-        $this->assertFalse($this->accountant->can('applyMargin', $quote));
+        $this->assertTrue($this->accountant->can('applyMargin', $quote));
     }
 
     public function test_ap_clearance_and_sign_off_gates(): void
@@ -255,5 +256,52 @@ class FieldOperationsAndMaintenanceRbacTest extends TestCase
         // Field executive and Demand manager cannot release AP payments
         $this->assertFalse($this->opsExecutive->can('signOff', $ticket));
         $this->assertFalse($this->demandManager->can('signOff', $ticket));
+    }
+
+    public function test_quotation_pricing_tab_is_restricted_to_accountant_and_managers_above_ops_manager(): void
+    {
+        $ticket = MaintenanceRequest::create([
+            'branch_id' => $this->property->branch_id,
+            'property_id' => $this->property->id,
+            'ticket_number' => 'TKT-2026-PRC1',
+            'title' => 'Water Heater Replacement',
+            'description' => 'Replace 25L geyser.',
+            'severity' => MaintenanceSeverity::MEDIUM,
+            'status' => MaintenanceStatus::VENDOR_QUOTES_COLLECTION,
+            'payer_type' => 'owner',
+            'is_direct_vendor' => false,
+        ]);
+
+        $quote = MaintenanceClientQuote::create([
+            'maintenance_request_id' => $ticket->id,
+            'quote_number' => 'MCQ-2026-PRC1',
+            'status' => 'draft',
+            'subtotal_amount' => 5000.00,
+            'margin_percentage' => 10.00,
+            'margin_amount' => 500.00,
+            'total_amount' => 5500.00,
+        ]);
+
+        // Operations Manager can access Vendor Quotes, but is forbidden from Quotation & Pricing
+        \Livewire\Livewire::actingAs($this->opsManager)
+            ->test(\App\Filament\Resources\Billing\MaintenanceQuotationResource\Pages\EditMaintenanceQuotation::class, [
+                'record' => $quote->getRouteKey(),
+            ])
+            ->assertSuccessful()
+            ->assertDontSee('2. Quotation & Pricing');
+
+        \Livewire\Livewire::actingAs($this->opsManager)
+            ->test(\App\Filament\Resources\Billing\MaintenanceQuotationResource\Pages\ManageClientQuotation::class, [
+                'record' => $quote->getRouteKey(),
+            ])
+            ->assertForbidden();
+
+        // Accountant can access Quotation & Pricing and sees it in sub-navigation
+        \Livewire\Livewire::actingAs($this->accountant)
+            ->test(\App\Filament\Resources\Billing\MaintenanceQuotationResource\Pages\ManageClientQuotation::class, [
+                'record' => $quote->getRouteKey(),
+            ])
+            ->assertSuccessful()
+            ->assertSee('2. Quotation & Pricing');
     }
 }

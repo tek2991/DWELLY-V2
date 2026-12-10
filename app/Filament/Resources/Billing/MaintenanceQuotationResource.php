@@ -62,13 +62,19 @@ class MaintenanceQuotationResource extends Resource
             ]);
         }
 
-        return $page->generateNavigationItems([
+        $pages = [
             EditMaintenanceQuotation::class,
-            ManageClientQuotation::class,
-            ManageQuotationApproval::class,
-            ManageQuotationWorkOrders::class,
-            ManageQuotationSettlement::class,
-        ]);
+        ];
+
+        if ($record && (auth()->user()?->can('applyMargin', $record) ?? false)) {
+            $pages[] = ManageClientQuotation::class;
+        }
+
+        $pages[] = ManageQuotationApproval::class;
+        $pages[] = ManageQuotationWorkOrders::class;
+        $pages[] = ManageQuotationSettlement::class;
+
+        return $page->generateNavigationItems($pages);
     }
 
     public static function getRelations(): array
