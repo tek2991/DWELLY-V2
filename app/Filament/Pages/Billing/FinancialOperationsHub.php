@@ -102,12 +102,8 @@ class FinancialOperationsHub extends Page
             return false;
         }
 
-
-        // Allowed: Business Owner, Accountant, City Manager, Operations Manager (read-only receivables)
-        // Forbidden: Operations Executive, Demand Manager, Supply Manager
-        return $user->can('billing.hub.access')
-            || $user->can('billing.viewAny')
-            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Operations Manager']);
+        return ($user->can('billing.access') || $user->can('finance.access'))
+            && ($user->can('billing.hub.access') || $user->can('billing.viewAny'));
     }
 
     public function canRecordDeposit(): bool
@@ -331,12 +327,17 @@ class FinancialOperationsHub extends Page
 
         $invoices = $query->latest('issue_date')->get();
         $maintIds = $invoices->pluck('reference_id')->filter();
-        $maintRequests = MaintenanceRequest::with('property')->whereIn('id', $maintIds)->get()->keyBy('id');
+        $maintRequests = MaintenanceRequest::with(['property', 'mou.opportunity'])->whereIn('id', $maintIds)->get()->keyBy('id');
 
         return $invoices->map(function (Invoice $inv) use ($maintRequests) {
             $maint = $maintRequests->get($inv->reference_id);
-            $propertyName = $maint?->property?->building_name ?? $maint?->property?->name ?? '—';
-            $propertyCode = $maint?->property?->code ?? '—';
+            $isPreMou = (bool) ($maint && ! $maint->property_id);
+            $propertyName = $maint?->property?->building_name
+                ?? $maint?->property?->name
+                ?? $maint?->mou?->opportunity?->title
+                ?? ($isPreMou ? 'Pre-MOU Renovation' : '—');
+            $propertyCode = $maint?->property?->code
+                ?? ($maint?->mou?->number ? "MOU {$maint->mou->number}" : ($isPreMou ? 'Pre-MOU' : '—'));
             $propertyId = $maint?->property_id;
 
             $isOverdue = $inv->due_date && Carbon::parse($inv->due_date)->isPast();
@@ -349,6 +350,7 @@ class FinancialOperationsHub extends Page
                 'property_id' => $propertyId,
                 'property_name' => $propertyName,
                 'property_code' => $propertyCode,
+                'is_pre_mou' => $isPreMou,
                 'issue_date' => $inv->issue_date ? Carbon::parse($inv->issue_date)->format('d M Y') : '—',
                 'due_date' => $inv->due_date ? Carbon::parse($inv->due_date)->format('d M Y') : '—',
                 'grand_total' => (float) $inv->grand_total,
@@ -366,6 +368,7 @@ class FinancialOperationsHub extends Page
                     'overdue' => $collection->filter(fn ($i) => $i['is_overdue']),
                     'partially_paid' => $collection->filter(fn ($i) => $i['amount_paid'] > 0),
                     'unpaid' => $collection->filter(fn ($i) => $i['amount_paid'] == 0),
+                    'pre_mou' => $collection->filter(fn ($i) => $i['is_pre_mou']),
                     default => $collection,
                 };
             });

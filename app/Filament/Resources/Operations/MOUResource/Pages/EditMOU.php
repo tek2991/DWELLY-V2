@@ -105,6 +105,7 @@ class EditMOU extends EditRecord
                 ViewAction::make(),
                 MOUResource::getResolvePartyAction('dropdownResolveParty'),
                 MOUResource::getUpdatePartyAction('dropdownUpdateParty'),
+                MOUResource::getInitiateMaintenanceAction('dropdownInitiateMaintenance'),
                 MOUResource::getProvisionAccountingAction('dropdownProvisionAccounting'),
                 MOUResource::getVerifyAction('dropdownVerify'),
                 MOUResource::getConvertToPropertyAction('dropdownConvertToProperty'),

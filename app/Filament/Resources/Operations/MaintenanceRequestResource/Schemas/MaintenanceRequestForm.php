@@ -7,13 +7,17 @@ use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
+use App\Domain\Maintenance\Models\MaintenanceRequestDateLog;
 use App\Domain\Maintenance\Services\MaintenanceBillingService;
+use App\Domain\Mou\Models\Mou;
 use App\Domain\Property\Models\Property;
 use App\Filament\Resources\Billing\MaintenanceQuotationResource;
 use App\Filament\Resources\Operations\AuditResource;
 use App\Filament\Resources\Operations\MaintenanceRequestResource;
 use App\Models\User;
+use Carbon\Carbon;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -27,6 +31,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 
 class MaintenanceRequestForm
@@ -40,6 +45,74 @@ class MaintenanceRequestForm
 
         return $user->hasRole('Operations Executive')
             && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager', 'Demand Manager', 'admin']);
+    }
+
+    public static function makeChangeDateAction(string $name): Action
+    {
+        return Action::make($name)
+            ->label('Change Date')
+            ->icon('heroicon-o-calendar-days')
+            ->color('primary')
+            ->visible(fn (?MaintenanceRequest $record): bool => (bool) $record
+                && ! $record->isLocked()
+                && (auth()->user()?->can('changeRecommendedDate', $record) ?? false))
+            ->modalHeading('Change Recommended Date')
+            ->modalDescription('Update the target completion date and record a mandatory remark.')
+            ->form(fn (MaintenanceRequest $record): array => [
+                Placeholder::make('current_recommended_date')
+                    ->label('Current Recommended Date')
+                    ->content($record->recommended_date ? $record->recommended_date->format('d M Y') : 'Not Set'),
+                DatePicker::make('new_date')
+                    ->label('New Recommended Date')
+                    ->native(false)
+                    ->minDate(now()->startOfDay())
+                    ->rule('after_or_equal:today')
+                    ->default($record->recommended_date && $record->recommended_date->gte(now()->startOfDay()) ? $record->recommended_date : null)
+                    ->required(),
+                Textarea::make('remark')
+                    ->label('Remark')
+                    ->placeholder('Explain why the recommended date is being changed...')
+                    ->rows(3)
+                    ->required(),
+            ])
+            ->action(function (MaintenanceRequest $record, array $data, Set $set, $livewire): void {
+                abort_unless(
+                    auth()->user()?->can('changeRecommendedDate', $record) ?? false,
+                    403,
+                    'Unauthorized to change recommended date.'
+                );
+
+                $newDate = Carbon::parse($data['new_date'])->toDateString();
+
+                DB::transaction(function () use ($record, $newDate, $data): void {
+                    $previousDate = $record->recommended_date?->toDateString();
+
+                    $record->update([
+                        'recommended_date' => $newDate,
+                    ]);
+
+                    MaintenanceRequestDateLog::create([
+                        'branch_id' => $record->branch_id,
+                        'maintenance_request_id' => $record->id,
+                        'previous_date' => $previousDate,
+                        'new_date' => $newDate,
+                        'remark' => $data['remark'],
+                        'changed_by_id' => auth()->id(),
+                    ]);
+                });
+
+                $set('recommended_date', $newDate);
+
+                if (method_exists($livewire, 'refreshFormData')) {
+                    $livewire->refreshFormData(['recommended_date']);
+                }
+
+                Notification::make()
+                    ->title('Recommended Date Updated')
+                    ->body('Target date updated to '.Carbon::parse($newDate)->format('d M Y').'.')
+                    ->success()
+                    ->send();
+            });
     }
 
     public static function configure(Schema $schema): Schema
@@ -79,13 +152,42 @@ class MaintenanceRequestForm
                             // 📍 Section 1: Target Property & Context
                             Section::make('📍 Target Property & Context')
                                 ->schema([
+                                    Select::make('mou_id')
+                                        ->label('Pre-MOU Target (MOU / Opportunity)')
+                                        ->options(fn () => Mou::with('opportunity')
+                                            ->whereNotNull('party_id')
+                                            ->whereNull('property_id')
+                                            ->latest()
+                                            ->get()
+                                            ->mapWithKeys(fn ($m) => [
+                                                $m->id => "{$m->number} — ".($m->opportunity?->title ?: 'Untitled Opportunity'),
+                                            ]))
+                                        ->default(fn () => request()->query('mou_id'))
+                                        ->searchable()
+                                        ->live()
+                                        ->visible(fn (Get $get, $record) => filled($get('mou_id')) || filled($record?->mou_id) || blank($get('property_id')))
+                                        ->disabled(fn ($record) => (bool) ($record && $record->isLocked()))
+                                        ->afterStateUpdated(function ($state, Set $set) {
+                                            if ($state) {
+                                                $mou = Mou::find($state);
+                                                if ($mou) {
+                                                    $set('opportunity_id', $mou->opportunity_id);
+                                                    $set('owner_id', $mou->party_id);
+                                                    if (! $mou->property_id) {
+                                                        $set('property_id', null);
+                                                    }
+                                                }
+                                            }
+                                        })
+                                        ->helperText('For pre-MOU renovations, link the MOU with a resolved owner party. Once the MOU converts, the property is linked automatically.'),
+
                                     Select::make('property_id')
                                         ->label('Target Property')
                                         ->options(fn () => Property::all()->mapWithKeys(fn ($p) => [
                                             $p->id => ($p->code ? "{$p->code} - " : '').($p->building_name ?: "Property #{$p->id}"),
                                         ]))
                                         ->searchable()
-                                        ->required()
+                                        ->required(fn (Get $get) => blank($get('mou_id')))
                                         ->live()
                                         ->disabled(fn ($record) => (bool) ($record && $record->isLocked()))
                                         ->afterStateUpdated(function ($state, Get $get, Set $set) {
@@ -108,7 +210,7 @@ class MaintenanceRequestForm
                                                 return '🔒 Locked: Target property cannot be changed because the quotation has been approved.';
                                             }
 
-                                            return 'Select the property where maintenance is required.';
+                                            return 'Select an onboarded property, or leave blank if linking a Pre-MOU Target above.';
                                         }),
 
                                     Placeholder::make('property_summary')
@@ -116,10 +218,37 @@ class MaintenanceRequestForm
                                         ->columnSpanFull()
                                         ->content(function (Get $get) {
                                             $propertyId = $get('property_id');
+                                            $mouId = $get('mou_id');
+
+                                            if (! $propertyId && $mouId) {
+                                                $mou = Mou::with(['opportunity', 'party'])->find($mouId);
+                                                if (! $mou) {
+                                                    return '';
+                                                }
+
+                                                $oppTitle = e($mou->opportunity?->title ?? 'Untitled Opportunity');
+                                                $address = e($mou->legal_terms['address'] ?? $mou->opportunity?->address ?? 'Address not specified');
+                                                $ownerName = e($mou->party?->display_name ?? 'Resolved Owner');
+
+                                                return new HtmlString(
+                                                    '<div style="background-color: rgba(217, 119, 6, 0.05); border: 1px solid rgba(217, 119, 6, 0.25); border-radius: 8px; padding: 16px; font-size: 13px; color: inherit;">'.
+                                                    '<div style="font-weight: 700; font-size: 14px; margin-bottom: 8px; color: inherit; display: flex; align-items: center; justify-content: space-between;">'.
+                                                    '<span>🏗️ Pre-MOU Renovation Context</span>'.
+                                                    '<span style="padding: 2px 8px; font-size: 10px; border-radius: 4px; background: #d97706; color: #fff; font-weight: 600;">PRE-MOU</span>'.
+                                                    '</div>'.
+                                                    '<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">'.
+                                                    '<div><span style="color: rgba(128, 128, 128, 0.8); font-size: 11px;">MOU / Opportunity</span><br><strong>'.e($mou->number).' — '.$oppTitle.'</strong></div>'.
+                                                    '<div><span style="color: rgba(128, 128, 128, 0.8); font-size: 11px;">Owner (Billing Party)</span><br><strong>'.$ownerName.'</strong></div>'.
+                                                    '<div style="grid-column: span 2;"><span style="color: rgba(128, 128, 128, 0.8); font-size: 11px;">Site Address</span><br><strong>'.$address.'</strong></div>'.
+                                                    '</div>'.
+                                                    '</div>'
+                                                );
+                                            }
+
                                             if (! $propertyId) {
                                                 return new HtmlString(
                                                     '<div style="background-color: rgba(128, 128, 128, 0.05); border: 1px dashed rgba(128, 128, 128, 0.25); border-radius: 8px; padding: 14px; text-align: center; color: rgba(128, 128, 128, 0.8); font-size: 13px;">'.
-                                                    '📍 Select a target property to view owner, tenant, and active ticket context.'.
+                                                    '📍 Select a target property or Pre-MOU target to view owner and context.'.
                                                     '</div>'
                                                 );
                                             }
@@ -172,15 +301,15 @@ class MaintenanceRequestForm
                                         ->required()
                                         ->disabled(fn ($record) => (bool) ($record && $record->isLocked())),
 
-                                    TextInput::make('recommended_days')
-                                        ->label('Recommended Days')
-                                        ->numeric()
-                                        ->minValue(1)
-                                        ->maxValue(365)
-                                        ->suffix('days')
-                                        ->placeholder('e.g. 5')
-                                        ->helperText('Target number of days to complete this request.')
-                                        ->disabled(fn ($record) => (bool) ($record && $record->isLocked())),
+                                    DatePicker::make('recommended_date')
+                                        ->label('Recommended Date')
+                                        ->native(false)
+                                        ->minDate(now()->startOfDay())
+                                        ->placeholder('Select target date')
+                                        ->helperText('Target completion date for this request (from today onwards).')
+                                        ->disabled(fn ($record) => (bool) $record)
+                                        ->dehydrated(fn ($record) => ! $record)
+                                        ->hintAction(static::makeChangeDateAction('changeRecommendedDate')),
 
                                     Select::make('reporter_type')
                                         ->label('Reported By')
@@ -679,6 +808,10 @@ class MaintenanceRequestForm
                             // ⏱ Resolution Time & Extensions
                             Section::make('⏱ Resolution Time & Extensions')
                                 ->visible(fn ($record) => (bool) $record)
+                                ->headerActions([
+                                    static::makeChangeDateAction('changeRecommendedDateSection')
+                                        ->size('xs'),
+                                ])
                                 ->schema([
                                     Placeholder::make('extension_requests_summary')
                                         ->hiddenLabel()
@@ -687,38 +820,122 @@ class MaintenanceRequestForm
                                                 return '';
                                             }
 
-                                            $target = $record->recommended_days ? "{$record->recommended_days} day(s)" : 'Not Set';
+                                            $dueDate = $record->getDueDate();
+                                            $currentTarget = $dueDate ? $dueDate->format('d M Y') : 'Not Set';
                                             $timeline = e($record->getDaysRemainingLabel());
-                                            $html = "<div style=\"font-size: 12px; margin-bottom: 8px;\"><strong>Target:</strong> {$target} &bull; <strong>Timeline:</strong> {$timeline}</div>";
 
-                                            $extensions = $record->extensionRequests()->with(['requestedBy', 'reviewedBy'])->limit(5)->get();
-                                            if ($extensions->isEmpty()) {
-                                                return new HtmlString($html.'<div style="font-size: 12px; color: #6b7280;">No extension requests submitted.</div>');
+                                            $dateLogs = $record->dateLogs()->with('changedBy')->reorder()->oldest('created_at')->get();
+                                            $extensions = $record->extensionRequests()->with(['requestedBy', 'reviewedBy'])->reorder()->oldest('created_at')->get();
+
+                                            $approvedDaysBefore = function ($cutoff) use ($extensions): int {
+                                                return (int) $extensions
+                                                    ->filter(fn ($ext) => $ext->status === MaintenanceExtensionStatus::APPROVED
+                                                        && ($cutoff === null || ($ext->reviewed_at ?? $ext->created_at)?->lt($cutoff)))
+                                                    ->sum(fn ($ext) => $ext->proposed_total_days !== null && $ext->current_recommended_days !== null
+                                                        ? max(1, (int) ($ext->proposed_total_days - $ext->current_recommended_days))
+                                                        : (int) $ext->requested_extra_days);
+                                            };
+
+                                            if ($dateLogs->isNotEmpty()) {
+                                                $firstLog = $dateLogs->first();
+                                                $originalDate = $firstLog->previous_date?->copy();
+                                                if ($originalDate) {
+                                                    $originalDate->subDays($approvedDaysBefore($firstLog->created_at));
+                                                }
+                                            } else {
+                                                $originalDate = $dueDate?->copy();
+                                                if ($originalDate) {
+                                                    $originalDate->subDays($approvedDaysBefore(null));
+                                                }
                                             }
 
+                                            $originalTarget = $originalDate ? $originalDate->format('d M Y') : 'Not Set';
+                                            $createdAtLabel = $record->created_at ? $record->created_at->format('d M Y') : '';
+
+                                            $events = collect();
+                                            foreach ($dateLogs as $log) {
+                                                $events->push([
+                                                    'type' => 'date_change',
+                                                    'at' => $log->created_at,
+                                                    'item' => $log,
+                                                ]);
+                                            }
                                             foreach ($extensions as $ext) {
-                                                $statusColor = match ($ext->status) {
-                                                    MaintenanceExtensionStatus::APPROVED => 'background: #dcfce7; color: #166534;',
-                                                    MaintenanceExtensionStatus::REJECTED => 'background: #fee2e2; color: #991b1b;',
-                                                    default => 'background: #fef3c7; color: #92400e;',
-                                                };
-                                                $statusLabel = e($ext->status?->getLabel() ?? 'Pending');
-                                                $reqBy = e($ext->requestedBy?->name ?? 'Staff');
-                                                $reason = e($ext->reason);
-                                                $notesHtml = $ext->review_notes
-                                                    ? '<div style="margin-top: 4px; color: #4b5563;"><em>Manager note: '.e($ext->review_notes).'</em></div>'
-                                                    : '';
-
-                                                $html .= "<div style=\"padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(128,128,128,0.2); margin-top: 6px; font-size: 12px;\">"
-                                                    ."<div style=\"display: flex; justify-content: space-between; align-items: center; gap: 6px;\">"
-                                                    ."<strong>+{$ext->requested_extra_days} day(s)</strong>"
-                                                    ."<span style=\"padding: 1px 6px; border-radius: 9999px; font-size: 10px; font-weight: 700; {$statusColor}\">{$statusLabel}</span>"
-                                                    .'</div>'
-                                                    ."<div style=\"color: #6b7280; margin-top: 2px;\">By {$reqBy}</div>"
-                                                    ."<div style=\"margin-top: 4px;\">{$reason}</div>"
-                                                    .$notesHtml
-                                                    .'</div>';
+                                                $events->push([
+                                                    'type' => 'extension',
+                                                    'at' => $ext->created_at,
+                                                    'item' => $ext,
+                                                ]);
                                             }
+                                            $events = $events->sortBy(fn (array $e) => $e['at']?->timestamp ?? 0)->values();
+
+                                            $html = '<div style="border-left: 2px solid rgba(128,128,128,0.25); padding-left: 12px; margin-left: 4px; display: flex; flex-direction: column; gap: 8px; font-size: 12px;">';
+
+                                            // 1. Original Target Date
+                                            $html .= '<div>'
+                                                .'<div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #6b7280;">Original Target Date</div>'
+                                                ."<div style=\"font-weight: 700;\">{$originalTarget}"
+                                                .($createdAtLabel ? " <span style=\"font-weight: 400; color: #6b7280;\">(Created {$createdAtLabel})</span>" : '')
+                                                .'</div>'
+                                                .'</div>';
+
+                                            // 2. Chronological Date Changes & Extensions
+                                            foreach ($events as $event) {
+                                                if ($event['type'] === 'date_change') {
+                                                    $log = $event['item'];
+                                                    $prev = $log->previous_date ? $log->previous_date->format('d M Y') : 'Not Set';
+                                                    $next = $log->new_date->format('d M Y');
+                                                    $by = e($log->changedBy?->name ?? 'Manager');
+                                                    $at = $log->created_at ? $log->created_at->format('d M Y, h:i A') : '';
+                                                    $remark = e($log->remark);
+
+                                                    $html .= '<div style="padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(128,128,128,0.2);">'
+                                                        .'<div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">'
+                                                        ."<strong>{$prev} &rarr; {$next}</strong>"
+                                                        .'<span style="padding: 1px 6px; border-radius: 9999px; font-size: 10px; font-weight: 700; background: #e0f2fe; color: #0369a1;">Date Changed</span>'
+                                                        .'</div>'
+                                                        ."<div style=\"color: #6b7280; margin-top: 2px; font-size: 11px;\">By {$by}".($at ? " &bull; {$at}" : '').'</div>'
+                                                        ."<div style=\"margin-top: 4px;\">{$remark}</div>"
+                                                        .'</div>';
+                                                } else {
+                                                    $ext = $event['item'];
+                                                    $statusColor = match ($ext->status) {
+                                                        MaintenanceExtensionStatus::APPROVED => 'background: #dcfce7; color: #166534;',
+                                                        MaintenanceExtensionStatus::REJECTED => 'background: #fee2e2; color: #991b1b;',
+                                                        default => 'background: #fef3c7; color: #92400e;',
+                                                    };
+                                                    $statusLabel = e($ext->status?->getLabel() ?? 'Pending');
+                                                    $daysAdded = $ext->status === MaintenanceExtensionStatus::APPROVED
+                                                        && $ext->proposed_total_days !== null
+                                                        && $ext->current_recommended_days !== null
+                                                        ? max(1, (int) ($ext->proposed_total_days - $ext->current_recommended_days))
+                                                        : (int) $ext->requested_extra_days;
+                                                    $reqBy = e($ext->requestedBy?->name ?? 'Staff');
+                                                    $at = $ext->created_at ? $ext->created_at->format('d M Y, h:i A') : '';
+                                                    $reason = e($ext->reason);
+                                                    $notesHtml = $ext->review_notes
+                                                        ? '<div style="margin-top: 4px; color: #4b5563;"><em>Manager note: '.e($ext->review_notes).'</em></div>'
+                                                        : '';
+
+                                                    $html .= '<div style="padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(128,128,128,0.2);">'
+                                                        .'<div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">'
+                                                        ."<strong>Extension: +{$daysAdded} day(s)</strong>"
+                                                        ."<span style=\"padding: 1px 6px; border-radius: 9999px; font-size: 10px; font-weight: 700; {$statusColor}\">{$statusLabel}</span>"
+                                                        .'</div>'
+                                                        ."<div style=\"color: #6b7280; margin-top: 2px; font-size: 11px;\">By {$reqBy}".($at ? " &bull; {$at}" : '').'</div>'
+                                                        ."<div style=\"margin-top: 4px;\">{$reason}</div>"
+                                                        .$notesHtml
+                                                        .'</div>';
+                                                }
+                                            }
+
+                                            // 3. Current Target Date
+                                            $html .= '<div style="padding-top: 2px;">'
+                                                .'<div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #6b7280;">Current Target Date</div>'
+                                                ."<div style=\"font-weight: 700;\">{$currentTarget} &bull; <span style=\"font-weight: 600;\">{$timeline}</span></div>"
+                                                .'</div>';
+
+                                            $html .= '</div>';
 
                                             return new HtmlString($html);
                                         }),

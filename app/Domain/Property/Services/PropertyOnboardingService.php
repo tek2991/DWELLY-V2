@@ -78,6 +78,11 @@ class PropertyOnboardingService
                 'type' => \App\Domain\Mou\Enums\MouType::ONBOARDING,
             ]);
 
+            // Backfill any pre-MOU maintenance / renovation requests created for this MOU
+            \App\Domain\Maintenance\Models\MaintenanceRequest::where('mou_id', $mou->id)
+                ->whereNull('property_id')
+                ->update(['property_id' => $property->id]);
+
             // Auto-link "Keys" inventory item
             $keysType = \App\Domain\Property\Models\InventoryType::firstOrCreate(
                 ['slug' => 'keys'],

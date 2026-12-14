@@ -51,7 +51,7 @@ class MOUResource extends Resource
         $user = auth()->user();
 
         return static::canViewAny()
-            && ($user?->hasRole(RoleName::BUSINESS_OWNER->value) || ($user?->can('mou.access') ?? false));
+            && ($user?->can('directory.access') ?? false);
     }
 
     public static function canViewAny(): bool
@@ -487,6 +487,22 @@ class MOUResource extends Resource
             });
     }
 
+    public static function getInitiateMaintenanceAction(string $name = 'initiateMaintenance'): Action
+    {
+        return Action::make($name)
+            ->label('Initiate Maintenance')
+            ->icon('heroicon-o-wrench-screwdriver')
+            ->color('warning')
+            ->visible(fn (?Mou $record) => (bool) ($record && $record->party_id))
+            ->url(function (Mou $record): string {
+                $params = $record->property_id
+                    ? ['property_id' => $record->property_id]
+                    : ['mou_id' => $record->id];
+
+                return MaintenanceRequestResource::getUrl('create', $params);
+            });
+    }
+
     public static function getResolvePartyAction(string $name = 'resolveParty'): Action
     {
         return Action::make($name)
@@ -765,8 +781,7 @@ class MOUResource extends Resource
                 ->required(fn (Get $get) => $get('action_type') === 'create_new' && $get('party_type') === 'individual'),
             Forms\Components\TextInput::make('parent_name')
                 ->label('S/o or D/o (Parent/Guardian Name)')
-                ->visible(fn (Get $get) => $get('action_type') === 'create_new' && $get('party_type') === 'individual')
-                ->required(fn (Get $get) => $get('action_type') === 'create_new' && $get('party_type') === 'individual'),
+                ->visible(fn (Get $get) => $get('action_type') === 'create_new' && $get('party_type') === 'individual'),
             Forms\Components\DatePicker::make('date_of_birth')
                 ->label('Date of Birth')
                 ->visible(fn (Get $get) => $get('action_type') === 'create_new' && $get('party_type') === 'individual'),
@@ -804,9 +819,8 @@ class MOUResource extends Resource
                 ->dehydrateStateUsing(fn (?string $state) => $state ? strtoupper(trim($state)) : null)
                 ->regex('/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i')
                 ->validationMessages(['regex' => 'Please enter a valid 10-character PAN (e.g. ABCDE1234F).'])
-                ->helperText(fn (?Mou $record) => $record?->getResolvedPanNumber() ? 'Pre-filled and locked from saved MOU KYC documents.' : 'Enter 10-character PAN (e.g. ABCDE1234F)')
-                ->visible(fn (Get $get) => $get('action_type') === 'create_new')
-                ->required(fn (Get $get) => $get('action_type') === 'create_new'),
+                ->helperText(fn (?Mou $record) => $record?->getResolvedPanNumber() ? 'Pre-filled and locked from saved MOU KYC documents.' : 'Optional for initial party resolution; required before MOU verification.')
+                ->visible(fn (Get $get) => $get('action_type') === 'create_new'),
             Forms\Components\TextInput::make('gst_number')
                 ->label('GST Number')
                 ->extraInputAttributes(['style' => 'text-transform: uppercase'])

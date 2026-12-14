@@ -107,7 +107,7 @@ class MaintenanceBillingService
             }
 
             if (!$party) {
-                $propertyName = $request->property?->building_name ?: 'Property';
+                $propertyName = $request->property?->building_name ?: $request->getTargetLabel();
                 throw new \InvalidArgumentException("No valid party (Owner / Tenant) associated with maintenance ticket #{$request->ticket_number} ({$propertyName}) for bill type {$billType}. Please ensure the Owner or Tenant party is assigned on the ticket.");
             }
 
@@ -117,7 +117,7 @@ class MaintenanceBillingService
 
             $incomeAccount = $this->provisioningService->getMaintenanceIncomeAccount();
             $invoiceNumber = $this->docNumberService->nextInvoiceNumber();
-            $branchId = app(\Tek2991\Accounting\Services\BranchContext::class)->getCurrentId() ?? $contact->branch_id ?? $request->property?->branch_id ?? \App\Models\Branch::first()?->id;
+            $branchId = app(\Tek2991\Accounting\Services\BranchContext::class)->getCurrentId() ?? $contact->branch_id ?? $request->branch_id ?? $request->property?->branch_id ?? $request->mou?->branch_id ?? \App\Models\Branch::first()?->id;
 
             $invoice = Invoice::create([
                 'branch_id' => $branchId,

@@ -53,12 +53,20 @@ class ItemsRelationManager extends RelationManager
                 Select::make('itemable_type')
                     ->label('Item Category')
                     ->placeholder('Select Category')
-                    ->options([
-                        'general' => '🏢 General Property Area',
-                        PropertyRoom::class => '🚪 Room',
-                        PropertyInventory::class => '📦 Inventory Item',
-                        PropertyUtility::class => '⚡ Utility',
-                    ])
+                    ->options(function (RelationManager $livewire) {
+                        if (! $livewire->getOwnerRecord()->property_id) {
+                            return [
+                                'general' => '🏗️ General / Pre-MOU Scope',
+                            ];
+                        }
+
+                        return [
+                            'general' => '🏢 General Property Area',
+                            PropertyRoom::class => '🚪 Room',
+                            PropertyInventory::class => '📦 Inventory Item',
+                            PropertyUtility::class => '⚡ Utility',
+                        ];
+                    })
                     ->default('general')
                     ->formatStateUsing(fn ($state) => $state ?? 'general')
                     ->dehydrateStateUsing(fn ($state) => $state === 'general' ? null : $state)

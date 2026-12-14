@@ -275,6 +275,7 @@
                 <button type="button" wire:click="$set('maintenanceSubFilter', 'overdue')" style="font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.625rem; border-radius: 9999px; border: 1px solid #fecaca; cursor: pointer; {{ $maintenanceSubFilter === 'overdue' ? 'background: #dc2626; color: #ffffff; border-color: #dc2626;' : 'background: #fef2f2; color: #b91c1c;' }}">Past Due Date</button>
                 <button type="button" wire:click="$set('maintenanceSubFilter', 'partially_paid')" style="font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.625rem; border-radius: 9999px; border: 1px solid #fde68a; cursor: pointer; {{ $maintenanceSubFilter === 'partially_paid' ? 'background: #d97706; color: #ffffff; border-color: #d97706;' : 'background: #fffbeb; color: #b45309;' }}">Partially Paid</button>
                 <button type="button" wire:click="$set('maintenanceSubFilter', 'unpaid')" style="font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.625rem; border-radius: 9999px; border: 1px solid #bfdbfe; cursor: pointer; {{ $maintenanceSubFilter === 'unpaid' ? 'background: #2563eb; color: #ffffff; border-color: #2563eb;' : 'background: #eff6ff; color: #1d4ed8;' }}">Unpaid (0 Received)</button>
+                <button type="button" wire:click="$set('maintenanceSubFilter', 'pre_mou')" style="font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.625rem; border-radius: 9999px; border: 1px solid #fed7aa; cursor: pointer; {{ $maintenanceSubFilter === 'pre_mou' ? 'background: #ea580c; color: #ffffff; border-color: #ea580c;' : 'background: #fff7ed; color: #c2410c;' }}">Pre-MOU</button>
             @elseif($activeTab === 'rent_invoices')
                 <button type="button" wire:click="$set('rentSubFilter', 'all')" style="font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.625rem; border-radius: 9999px; border: 1px solid #e2e8f0; cursor: pointer; {{ $rentSubFilter === 'all' ? 'background: #0f172a; color: #ffffff; border-color: #0f172a;' : 'background: #ffffff; color: #64748b;' }}">All Rent Invoices</button>
                 <button type="button" wire:click="$set('rentSubFilter', 'overdue')" style="font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.625rem; border-radius: 9999px; border: 1px solid #fecaca; cursor: pointer; {{ $rentSubFilter === 'overdue' ? 'background: #dc2626; color: #ffffff; border-color: #dc2626;' : 'background: #fef2f2; color: #b91c1c;' }}">Overdue Only</button>
@@ -421,7 +422,12 @@
                                         </td>
                                         <td style="padding: 0.75rem 1rem;">
                                             <div style="font-weight: 600; color: #334155;">{{ $inv['property_name'] }}</div>
-                                            <div style="color: #64748b; font-size: 0.6875rem; font-family: monospace;">{{ $inv['property_code'] }}</div>
+                                            <div style="color: #64748b; font-size: 0.6875rem; font-family: monospace; display: flex; align-items: center; gap: 0.375rem;">
+                                                <span>{{ $inv['property_code'] }}</span>
+                                                @if(!empty($inv['is_pre_mou']))
+                                                    <span style="display: inline-block; background: #fff7ed; color: #c2410c; font-family: sans-serif; font-size: 0.625rem; font-weight: 700; padding: 0.05rem 0.375rem; border-radius: 9999px; border: 1px solid #fed7aa;">Pre-MOU</span>
+                                                @endif
+                                            </div>
                                         </td>
                                         <td style="padding: 0.75rem 1rem; color: #475569;">
                                             <div>{{ $inv['due_date'] }}</div>
@@ -498,7 +504,12 @@
                                         </td>
                                         <td style="padding: 0.75rem 1rem;">
                                             <div style="font-weight: 600; color: #334155;">{{ $inv['property_name'] }}</div>
-                                            <div style="color: #64748b; font-size: 0.6875rem; font-family: monospace;">{{ $inv['property_code'] }}</div>
+                                            <div style="color: #64748b; font-size: 0.6875rem; font-family: monospace; display: flex; align-items: center; gap: 0.375rem;">
+                                                <span>{{ $inv['property_code'] }}</span>
+                                                @if(!empty($inv['is_pre_mou']))
+                                                    <span style="display: inline-block; background: #fff7ed; color: #c2410c; font-family: sans-serif; font-size: 0.625rem; font-weight: 700; padding: 0.05rem 0.375rem; border-radius: 9999px; border: 1px solid #fed7aa;">Pre-MOU</span>
+                                                @endif
+                                            </div>
                                         </td>
                                         <td style="padding: 0.75rem 1rem; color: #4f46e5; font-weight: 600;">
                                             {{ $inv['billing_period'] }}

@@ -119,6 +119,7 @@ class ViewMOU extends ViewRecord
                 MOUResource::getUploadSignedCopyAction(),
                 MOUResource::getResolvePartyAction(),
                 MOUResource::getUpdatePartyAction(),
+                MOUResource::getInitiateMaintenanceAction(),
                 MOUResource::getProvisionAccountingAction(),
                 MOUResource::getArchiveAction(),
             ])

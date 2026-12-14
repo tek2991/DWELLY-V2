@@ -7,6 +7,8 @@ use App\Domain\Finance\Models\VendorBill;
 use App\Domain\Maintenance\Enums\MaintenanceSeverity;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Enums\PayerType;
+use App\Domain\Mou\Models\Mou;
+use App\Domain\Opportunity\Models\Opportunity;
 use App\Domain\Party\Models\Party;
 use App\Domain\Property\Models\Property;
 use App\Domain\Shared\Models\DomainModel;
@@ -30,9 +32,12 @@ class MaintenanceRequest extends DomainModel implements HasMedia
             ->useLogName('maintenance')
             ->logOnly([
                 'property_id',
+                'mou_id',
+                'opportunity_id',
                 'title',
                 'severity',
                 'recommended_days',
+                'recommended_date',
                 'status',
                 'payer_type',
                 'is_direct_vendor',
@@ -77,6 +82,8 @@ class MaintenanceRequest extends DomainModel implements HasMedia
         'branch_id',
         'ticket_number',
         'property_id',
+        'mou_id',
+        'opportunity_id',
         'tenant_id',
         'tenant_deboarding_id',
         'owner_id',
@@ -87,6 +94,7 @@ class MaintenanceRequest extends DomainModel implements HasMedia
         'description',
         'severity',
         'recommended_days',
+        'recommended_date',
         'status',
         'payer_type',
         'is_direct_vendor',
@@ -122,6 +130,7 @@ class MaintenanceRequest extends DomainModel implements HasMedia
     protected $casts = [
         'severity' => MaintenanceSeverity::class,
         'recommended_days' => 'integer',
+        'recommended_date' => 'date',
         'status' => MaintenanceStatus::class,
         'payer_type' => PayerType::class,
         'is_direct_vendor' => 'boolean',
@@ -149,8 +158,22 @@ class MaintenanceRequest extends DomainModel implements HasMedia
             if (empty($request->ticket_number)) {
                 $request->ticket_number = self::generateTicketNumber();
             }
+            if ($request->mou_id) {
+                $mou = Mou::find($request->mou_id);
+                if ($mou) {
+                    if (empty($request->owner_id) && $mou->party_id) {
+                        $request->owner_id = $mou->party_id;
+                    }
+                    if (empty($request->opportunity_id) && $mou->opportunity_id) {
+                        $request->opportunity_id = $mou->opportunity_id;
+                    }
+                    if (empty($request->branch_id) && $mou->branch_id) {
+                        $request->branch_id = $mou->branch_id;
+                    }
+                }
+            }
             if (empty($request->owner_id) && $request->property_id) {
-                $mouPartyId = \App\Domain\Mou\Models\Mou::where('property_id', $request->property_id)->whereNotNull('party_id')->latest()->value('party_id');
+                $mouPartyId = Mou::where('property_id', $request->property_id)->whereNotNull('party_id')->latest()->value('party_id');
                 if ($mouPartyId) {
                     $request->owner_id = $mouPartyId;
                 }
@@ -158,8 +181,22 @@ class MaintenanceRequest extends DomainModel implements HasMedia
         });
 
         static::saving(function ($request) {
+            if ($request->mou_id) {
+                $mou = Mou::find($request->mou_id);
+                if ($mou) {
+                    if (empty($request->owner_id) && $mou->party_id) {
+                        $request->owner_id = $mou->party_id;
+                    }
+                    if (empty($request->opportunity_id) && $mou->opportunity_id) {
+                        $request->opportunity_id = $mou->opportunity_id;
+                    }
+                    if (empty($request->branch_id) && $mou->branch_id) {
+                        $request->branch_id = $mou->branch_id;
+                    }
+                }
+            }
             if (empty($request->owner_id) && $request->property_id) {
-                $mouPartyId = \App\Domain\Mou\Models\Mou::where('property_id', $request->property_id)->whereNotNull('party_id')->latest()->value('party_id');
+                $mouPartyId = Mou::where('property_id', $request->property_id)->whereNotNull('party_id')->latest()->value('party_id');
                 if ($mouPartyId) {
                     $request->owner_id = $mouPartyId;
                 }
@@ -199,6 +236,44 @@ class MaintenanceRequest extends DomainModel implements HasMedia
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class, 'property_id');
+    }
+
+    public function mou(): BelongsTo
+    {
+        return $this->belongsTo(Mou::class, 'mou_id');
+    }
+
+    public function opportunity(): BelongsTo
+    {
+        return $this->belongsTo(Opportunity::class, 'opportunity_id');
+    }
+
+    public function isPreMou(): bool
+    {
+        return empty($this->property_id) && (! empty($this->mou_id) || ! empty($this->opportunity_id));
+    }
+
+    public function getTargetLabel(): string
+    {
+        if ($this->property) {
+            $code = $this->property->code ? "{$this->property->code} - " : '';
+
+            return $code.($this->property->building_name ?: $this->property->name ?: "Property #{$this->property->id}");
+        }
+
+        if ($this->mou) {
+            $oppTitle = $this->mou->opportunity?->title ?: $this->opportunity?->title;
+
+            return $oppTitle
+                ? "{$oppTitle} (MOU {$this->mou->number})"
+                : "MOU {$this->mou->number}";
+        }
+
+        if ($this->opportunity) {
+            return $this->opportunity->title ?: "Opportunity {$this->opportunity->number}";
+        }
+
+        return 'Unassigned Target';
     }
 
     public function tenant(): BelongsTo
@@ -437,8 +512,17 @@ class MaintenanceRequest extends DomainModel implements HasMedia
         return $this->hasMany(MaintenanceExtensionRequest::class, 'maintenance_request_id')->latest();
     }
 
+    public function dateLogs(): HasMany
+    {
+        return $this->hasMany(MaintenanceRequestDateLog::class, 'maintenance_request_id')->latest();
+    }
+
     public function getDueDate(): ?\Carbon\Carbon
     {
+        if ($this->recommended_date) {
+            return $this->recommended_date->copy()->startOfDay();
+        }
+
         if ($this->recommended_days === null || ! $this->created_at) {
             return null;
         }

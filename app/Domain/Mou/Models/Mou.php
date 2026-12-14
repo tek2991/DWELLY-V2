@@ -11,6 +11,7 @@ use App\Domain\Shared\Models\DomainModel;
 use App\Domain\Shared\Traits\BelongsToBranch;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -150,6 +151,11 @@ class Mou extends DomainModel implements HasMedia
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
+    }
+
+    public function maintenanceRequests(): HasMany
+    {
+        return $this->hasMany(\App\Domain\Maintenance\Models\MaintenanceRequest::class, 'mou_id');
     }
 
     public function getResolvedPanNumber(): ?string

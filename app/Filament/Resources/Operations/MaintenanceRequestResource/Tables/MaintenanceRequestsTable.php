@@ -28,14 +28,14 @@ class MaintenanceRequestsTable
                     ->weight('bold'),
 
                 TextColumn::make('property.code')
-                    ->label('Property')
+                    ->label('Property / Target')
                     ->searchable()
                     ->sortable()
-                    ->formatStateUsing(fn ($state, $record) => $state ?: ($record->property?->building_name ?? '—'))
+                    ->formatStateUsing(fn ($state, $record) => $state ?: ($record->property?->building_name ?? $record->getTargetLabel()))
                     ->tooltip(function ($record) {
                         $property = $record->property;
                         if (! $property) {
-                            return null;
+                            return $record->mou?->opportunity?->address ?? $record->opportunity?->address;
                         }
 
                         $parts = array_filter([
@@ -75,8 +75,10 @@ class MaintenanceRequestsTable
 
                         return 'success';
                     })
-                    ->description(fn ($record) => $record->recommended_days ? "Target: {$record->recommended_days}d" : null)
-                    ->sortable(query: fn ($query, string $direction) => $query->orderBy('recommended_days', $direction)),
+                    ->description(fn ($record) => $record->recommended_date
+                        ? 'Target: '.$record->recommended_date->format('d M Y')
+                        : ($record->recommended_days ? "Target: {$record->recommended_days}d" : null))
+                    ->sortable(query: fn ($query, string $direction) => $query->orderBy('recommended_date', $direction)->orderBy('recommended_days', $direction)),
 
                 TextColumn::make('status')
                     ->badge()
