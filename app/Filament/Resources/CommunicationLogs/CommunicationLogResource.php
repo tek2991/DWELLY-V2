@@ -24,6 +24,17 @@ class CommunicationLogResource extends Resource
 
     protected static ?int $navigationSort = 4;
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return static::canViewAny()
+            && (auth()->user()?->can('directory.access') ?? false);
+    }
+
+    public static function canViewAny(): bool
+    {
+        return auth()->user()?->can('directory.access') ?? false;
+    }
+
 
     public static function canCreate(): bool
     {

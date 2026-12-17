@@ -19,11 +19,13 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use App\Filament\Resources\Properties\RelationManagers\Traits\StagesPropertyRelationChanges;
 use Illuminate\Validation\Rules\Unique;
 
 class InventoriesRelationManager extends RelationManager
 {
     use LocksDuringPropertyOnboarding;
+    use StagesPropertyRelationChanges;
 
     protected static string $relationship = 'inventories';
 
@@ -89,7 +91,7 @@ class InventoriesRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
-                CreateAction::make(),
+                $this->configureCreateAction(CreateAction::make()),
                 Action::make('bulkCreate')
                     ->hidden(fn (RelationManager $livewire) => $livewire->isReadOnly())
                     ->label('Bulk Create')
@@ -153,24 +155,27 @@ class InventoriesRelationManager extends RelationManager
                         foreach ($data as $key => $count) {
                             if (str_starts_with($key, 'type_') && $count > 0) {
                                 $typeId = substr($key, 5);
-                                $property->inventories()->create([
+                                $livewire->createOrStageRelationRecord([
                                     'inventory_type_id' => $typeId,
                                     'property_room_id' => $roomId,
                                     'count' => $count,
-                                ]);
+                                ], "Added inventory type #{$typeId} (count: {$count})");
                             }
                         }
-                        Notification::make()->title('Inventories created successfully')->success()->send();
+                        Notification::make()
+                            ->title($livewire->requiresApprovalForOwner() ? 'Inventories submitted for approval' : 'Inventories created successfully')
+                            ->success()
+                            ->send();
                         $livewire->dispatch('refresh-onboarding-progress');
                     }),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                $this->configureEditAction(EditAction::make()),
+                $this->configureDeleteAction(DeleteAction::make()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    $this->configureDeleteBulkAction(DeleteBulkAction::make()),
                 ]),
             ]);
     }

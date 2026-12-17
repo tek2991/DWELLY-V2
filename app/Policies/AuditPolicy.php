@@ -158,4 +158,13 @@ class AuditPolicy
             || $user->can('audit.seal')
             || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
     }
+
+    public function changeRecommendedDate(User $user, Audit $audit): bool
+    {
+        if ($audit->isImmutable()) {
+            return false;
+        }
+
+        return $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
+    }
 }

@@ -27,12 +27,14 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use App\Filament\Resources\Properties\RelationManagers\Traits\StagesPropertyRelationChanges;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Unique;
 
 class EstablishmentsRelationManager extends RelationManager
 {
     use LocksDuringPropertyOnboarding;
+    use StagesPropertyRelationChanges;
 
     protected static string $relationship = 'establishments';
 
@@ -117,7 +119,7 @@ class EstablishmentsRelationManager extends RelationManager
                     ->default(fn (RelationManager $livewire) => $livewire->getOwnerRecord()->city_id),
             ])
             ->headerActions([
-                CreateAction::make(),
+                $this->configureCreateAction(CreateAction::make()),
                 Action::make('bulkCreate')
                     ->hidden(fn (RelationManager $livewire) => $livewire->isReadOnly())
                     ->label('Bulk Create')
@@ -337,17 +339,17 @@ class EstablishmentsRelationManager extends RelationManager
                                 ->first();
 
                             if (! $existing) {
-                                $property->establishments()->create([
+                                $livewire->createOrStageRelationRecord([
                                     'establishment_id' => $establishment->id,
                                     'distance_km' => $dist,
                                     'travel_time_minutes' => $time,
-                                ]);
+                                ], "Added establishment #{$establishment->id}");
                                 $addedCount++;
                             } else {
-                                $existing->update([
+                                $livewire->updateOrStageRelationRecord($existing, [
                                     'distance_km' => $dist,
                                     'travel_time_minutes' => $time ?? $existing->travel_time_minutes,
-                                ]);
+                                ], "Updated establishment #{$establishment->id}");
                                 $addedCount++;
                             }
                         }
@@ -368,12 +370,12 @@ class EstablishmentsRelationManager extends RelationManager
                     }),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                $this->configureEditAction(EditAction::make()),
+                $this->configureDeleteAction(DeleteAction::make()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    $this->configureDeleteBulkAction(DeleteBulkAction::make()),
                 ]),
             ]);
     }

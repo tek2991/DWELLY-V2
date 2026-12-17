@@ -15,6 +15,7 @@ use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
 class PropertiesTable
@@ -22,7 +23,9 @@ class PropertiesTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['openMaintenanceRequests.assignedInspector', 'openMaintenanceRequests.vendor']))
+            ->modifyQueryUsing(fn (Builder $query) => $query
+                ->with(['openMaintenanceRequests.assignedInspector', 'openMaintenanceRequests.vendor'])
+                ->withCount('pendingChangeRequests'))
             ->recordUrl(fn (Property $record): ?string => PropertyResource::canEdit($record) ? PropertyResource::getUrl('edit', ['record' => $record]) : null)
             ->columns([
                 TextColumn::make('code')
@@ -86,6 +89,16 @@ class PropertiesTable
                         $statusEnum = PropertyStatus::fromValue((string) $state);
 
                         return $statusEnum?->getIcon();
+                    })
+                    ->description(function (Property $record): ?HtmlString {
+                        $pendingCount = $record->pending_change_requests_count ?? $record->pendingChangeRequests()->count();
+                        if ($pendingCount <= 0) {
+                            return null;
+                        }
+
+                        return new HtmlString(
+                            '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">⏳ '.$pendingCount.' Edit Pending</span>'
+                        );
                     })
                     ->sortable(),
 
@@ -168,7 +181,8 @@ class PropertiesTable
 
                 ToggleColumn::make('is_listed')
                     ->label('Listed')
-                    ->disabled(fn (Property $record): bool => ! (auth()->user()?->can('update', $record) ?? false))
+                    ->visible(fn (): bool => auth()->user()?->can('manageListing', Property::class) ?? false)
+                    ->disabled(fn (Property $record): bool => ! (auth()->user()?->can('manageListing', $record) ?? false))
                     ->sortable(),
 
                 TextColumn::make('created_at')

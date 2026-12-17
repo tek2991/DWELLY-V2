@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Billing\MaintenanceQuotationResource\Schemas;
 
+use App\Domain\Auth\Enums\RoleName;
 use App\Domain\Maintenance\Enums\MaintenanceStatus;
 use App\Domain\Maintenance\Models\MaintenanceClientQuote;
 use App\Domain\Maintenance\Models\MaintenanceClientQuoteItem;
@@ -1809,6 +1810,12 @@ class MaintenanceQuotationForm
                                 return null;
                             }
 
+                            $canViewFinancialBreakdown = auth()->user()?->hasAnyRole([
+                                RoleName::BUSINESS_OWNER->value,
+                                RoleName::CITY_MANAGER->value,
+                                RoleName::ACCOUNTANT->value,
+                            ]) ?? false;
+
                             $record->loadMissing(['vendorQuotes.vendor.vendorProfile.trade', 'vendorQuotes.bill', 'items', 'tax.components', 'maintenanceRequest.vendorQuotes.vendor.vendorProfile.trade', 'maintenanceRequest.vendorQuotes.bill']);
                             $ticket = $record->maintenanceRequest;
                             $ticketNumber = $ticket?->ticket_number ?? 'N/A';
@@ -1952,12 +1959,13 @@ class MaintenanceQuotationForm
                                         </div>
                                     </div>
 
-                                    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;">
+                                    <div style="display: grid; grid-template-columns: '.($canViewFinancialBreakdown ? 'repeat(4, minmax(0, 1fr))' : 'repeat(1, minmax(0, 1fr))').'; gap: 14px;">
                                         <div style="background: rgba(128, 128, 128, 0.03); border: 1px solid rgba(128, 128, 128, 0.18); border-radius: 8px; padding: 14px;">
                                             <span style="color: #64748b; font-size: 11px; text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em;">Receivable / Client Invoice</span><br>
                                             <strong style="font-size: 18px; color: '.($isDwelly ? '#059669' : '#1e40af').';">'.($isDwelly ? '₹0.00' : '₹'.$totalClient).'</strong><br>
                                             <span style="font-size: 11px; color: '.($isDwelly ? '#047857' : '#3b82f6').';">'.($isDwelly ? '🏢 Absorbed by Dwelly' : 'Gross Total (Incl. Tax) • '.e($payer)).'</span>
                                         </div>
+                                        '.($canViewFinancialBreakdown ? '
                                         <div style="background: rgba(128, 128, 128, 0.03); border: 1px solid rgba(128, 128, 128, 0.18); border-radius: 8px; padding: 14px;">
                                             <span style="color: #64748b; font-size: 11px; text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em;">Payable / Vendor Bills</span><br>
                                             <strong style="font-size: 18px; color: #b91c1c;">₹'.$subtotalVendor.'</strong><br>
@@ -1973,9 +1981,10 @@ class MaintenanceQuotationForm
                                             <strong style="font-size: 18px; color: '.($isDwelly ? '#be123c' : '#16a34a').';">'.($isDwelly ? '-₹'.$subtotalVendor : '₹'.$margin).'</strong><br>
                                             <span style="font-size: 11px; color: '.($isDwelly ? '#9f1239' : '#10b981').';">'.($isDwelly ? 'Company Maintenance Budget' : 'Markup: '.(float)$record->margin_percentage.'% (Net Earnings)').'</span>
                                         </div>
+                                        ' : '').'
                                     </div>
 
-                                    '.($isDwelly ? '' : '
+                                    '.($isDwelly || ! $canViewFinancialBreakdown ? '' : '
                                     <div style="padding: 0.75rem 1rem; border-radius: 0.5rem; background: rgba(128, 128, 128, 0.04); border: 1px solid rgba(128, 128, 128, 0.15); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; font-size: 0.75rem;">
                                         <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
                                             <span style="font-weight: 700; color: #1e3a8a;">Financial Equation:</span>

@@ -3,13 +3,16 @@
 namespace App\Filament\Resources\Properties\Pages;
 
 use App\Domain\Property\Models\Property;
+use App\Domain\Property\Services\PropertyChangeRequestService;
 use App\Filament\Resources\Properties\PropertyResource;
 use App\Filament\Resources\Properties\Widgets\PropertyAuditWidget;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 
 class EditProperty extends EditRecord
@@ -96,6 +99,14 @@ class EditProperty extends EditRecord
                 '</div>';
         }
 
+        $pendingAlert = '';
+        $pendingCount = $record->pendingChangeRequests()->count();
+        if ($pendingCount > 0) {
+            $pendingAlert = '<div class="mt-2 text-xs font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900 rounded-md p-2 flex items-center gap-2">'.
+                '<span>⏳</span> <span>'.$pendingCount.' pending edit request(s) awaiting approval. Changes will take effect once approved.</span>'.
+                '</div>';
+        }
+
         return new HtmlString(
             '<div class="flex flex-col">'.
             '<div class="flex items-center gap-2 text-sm text-gray-500 mt-1 flex-wrap">'.
@@ -104,8 +115,49 @@ class EditProperty extends EditRecord
             ($rentBadge ? '<span class="text-gray-300 dark:text-gray-700">&bull;</span>'.$rentBadge : '').
             '</div>'.
             $onboardingAlert.
+            $pendingAlert.
             '</div>'
         );
+    }
+
+    protected bool $wasStagedForApproval = false;
+
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        $user = auth()->user();
+        $service = app(PropertyChangeRequestService::class);
+
+        if ($record instanceof Property && $user && $service->requiresApproval($record, $user)) {
+            $this->wasStagedForApproval = true;
+            $changeRequest = $service->stagePropertyUpdate($record, $data, $user);
+
+            if ($changeRequest) {
+                Notification::make()
+                    ->success()
+                    ->title('Edit Submitted for Approval')
+                    ->body('Your changes have been staged and will take effect once approved.')
+                    ->send();
+            } else {
+                Notification::make()
+                    ->info()
+                    ->title('No Changes Detected')
+                    ->body('No fields were modified.')
+                    ->send();
+            }
+
+            return $record;
+        }
+
+        return parent::handleRecordUpdate($record, $data);
+    }
+
+    protected function getSavedNotification(): ?Notification
+    {
+        if ($this->wasStagedForApproval) {
+            return null;
+        }
+
+        return parent::getSavedNotification();
     }
 
     protected function getHeaderWidgets(): array

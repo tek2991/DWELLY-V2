@@ -60,6 +60,11 @@ class PropertyPolicy
         return $user->can('property.activate');
     }
 
+    public function manageListing(User $user, ?Property $property = null): bool
+    {
+        return $user->can('property.listing.manage');
+    }
+
     public function updateStructure(User $user, Property $property): bool
     {
         return $user->can('property.structure.update');

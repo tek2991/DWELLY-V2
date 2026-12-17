@@ -6,13 +6,16 @@ use App\Domain\Audit\Enums\AuditExtensionStatus;
 use App\Domain\Audit\Enums\AuditStatus;
 use App\Domain\Audit\Enums\AuditType;
 use App\Domain\Audit\Models\Audit;
+use App\Domain\Audit\Models\AuditDateLog;
 use App\Filament\Clusters\AuditsCluster;
 use App\Filament\Resources\Operations\AuditResource\Pages;
+use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
@@ -23,6 +26,7 @@ use Filament\Support\Enums\Width;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 
 class AuditResource extends Resource
@@ -43,6 +47,73 @@ class AuditResource extends Resource
     public static function canCreate(): bool
     {
         return auth()->user()?->can('create', Audit::class) ?? false;
+    }
+
+    public static function makeChangeDateAction(string $name): Action
+    {
+        return Action::make($name)
+            ->label('Change Date')
+            ->icon('heroicon-o-calendar-days')
+            ->color('primary')
+            ->visible(fn (?Audit $record): bool => (bool) $record
+                && (auth()->user()?->can('changeRecommendedDate', $record) ?? false))
+            ->modalHeading('Change Recommended Date')
+            ->modalDescription('Update the target completion date and record a mandatory remark.')
+            ->form(fn (Audit $record): array => [
+                Forms\Components\Placeholder::make('current_recommended_date')
+                    ->label('Current Recommended Date')
+                    ->content($record->recommended_date ? $record->recommended_date->format('d M Y') : 'Not Set'),
+                Forms\Components\DatePicker::make('new_date')
+                    ->label('New Recommended Date')
+                    ->native(false)
+                    ->minDate(now()->startOfDay())
+                    ->rule('after_or_equal:today')
+                    ->default($record->recommended_date && $record->recommended_date->gte(now()->startOfDay()) ? $record->recommended_date : null)
+                    ->required(),
+                Forms\Components\Textarea::make('remark')
+                    ->label('Remark')
+                    ->placeholder('Explain why the recommended date is being changed...')
+                    ->rows(3)
+                    ->required(),
+            ])
+            ->action(function (Audit $record, array $data, Set $set, $livewire): void {
+                abort_unless(
+                    auth()->user()?->can('changeRecommendedDate', $record) ?? false,
+                    403,
+                    'Unauthorized to change recommended date.'
+                );
+
+                $newDate = Carbon::parse($data['new_date'])->toDateString();
+
+                DB::transaction(function () use ($record, $newDate, $data): void {
+                    $previousDate = $record->recommended_date?->toDateString();
+
+                    $record->update([
+                        'recommended_date' => $newDate,
+                    ]);
+
+                    AuditDateLog::create([
+                        'branch_id' => $record->branch_id,
+                        'audit_id' => $record->id,
+                        'previous_date' => $previousDate,
+                        'new_date' => $newDate,
+                        'remark' => $data['remark'],
+                        'changed_by_id' => auth()->id(),
+                    ]);
+                });
+
+                $set('recommended_date', $newDate);
+
+                if (method_exists($livewire, 'refreshFormData')) {
+                    $livewire->refreshFormData(['recommended_date']);
+                }
+
+                Notification::make()
+                    ->title('Recommended Date Updated')
+                    ->body('Target date updated to '.Carbon::parse($newDate)->format('d M Y').'.')
+                    ->success()
+                    ->send();
+            });
     }
 
     public static function canEdit(Model $record): bool
@@ -145,16 +216,17 @@ class AuditResource extends Resource
                             Forms\Components\DatePicker::make('scheduled_at')
                                 ->label('Scheduled Date'),
 
-                            Forms\Components\TextInput::make('recommended_days')
-                                ->label('Recommended Days')
-                                ->numeric()
-                                ->minValue(1)
-                                ->maxValue(365)
-                                ->suffix('days')
-                                ->placeholder('e.g. 3')
-                                ->disabled(fn () => ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
-                                ->dehydrated(fn () => (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
-                                ->helperText('Target number of days to complete this audit.'),
+                            Forms\Components\DatePicker::make('recommended_date')
+                                ->label('Recommended Date')
+                                ->native(false)
+                                ->minDate(now()->startOfDay())
+                                ->placeholder('Select target date')
+                                ->disabled(fn (?Audit $record): bool => (bool) $record
+                                    || ! (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
+                                ->dehydrated(fn (?Audit $record): bool => ! $record
+                                    && (bool) (auth()->user()?->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager'])))
+                                ->helperText('Target completion date for this audit (from today onwards).')
+                                ->hintAction(static::makeChangeDateAction('changeRecommendedDate')),
                         ])->columns(2),
 
                     Section::make('Notes')
@@ -198,6 +270,10 @@ class AuditResource extends Resource
 
                     Section::make('⏱ Resolution Time & Extensions')
                         ->visible(fn (?Audit $record) => (bool) $record)
+                        ->headerActions([
+                            static::makeChangeDateAction('changeRecommendedDateSection')
+                                ->size('xs'),
+                        ])
                         ->schema([
                             Forms\Components\Placeholder::make('audit_extension_requests_summary')
                                 ->hiddenLabel()
@@ -206,38 +282,119 @@ class AuditResource extends Resource
                                         return new HtmlString('');
                                     }
 
-                                    $target = $record->recommended_days ? "{$record->recommended_days} day(s)" : 'Not Set';
+                                    $dueDate = $record->getDueDate();
+                                    $currentTarget = $dueDate ? $dueDate->format('d M Y') : 'Not Set';
                                     $timeline = e($record->getDaysRemainingLabel());
-                                    $html = "<div style=\"font-size: 12px; margin-bottom: 8px;\"><strong>Target:</strong> {$target} &bull; <strong>Timeline:</strong> {$timeline}</div>";
 
-                                    $extensions = $record->extensionRequests()->with(['requestedBy', 'reviewedBy'])->limit(5)->get();
-                                    if ($extensions->isEmpty()) {
-                                        return new HtmlString($html.'<div style="font-size: 12px; color: #6b7280;">No extension requests submitted.</div>');
+                                    $dateLogs = $record->dateLogs()->with('changedBy')->reorder()->oldest('created_at')->get();
+                                    $extensions = $record->extensionRequests()->with(['requestedBy', 'reviewedBy'])->reorder()->oldest('created_at')->get();
+
+                                    $approvedDaysBefore = function ($cutoff) use ($extensions): int {
+                                        return (int) $extensions
+                                            ->filter(fn ($ext) => $ext->status === AuditExtensionStatus::APPROVED
+                                                && ($cutoff === null || ($ext->reviewed_at ?? $ext->created_at)?->lt($cutoff)))
+                                            ->sum(fn ($ext) => $ext->proposed_total_days !== null && $ext->current_recommended_days !== null
+                                                ? max(1, (int) ($ext->proposed_total_days - $ext->current_recommended_days))
+                                                : (int) $ext->requested_extra_days);
+                                    };
+
+                                    if ($dateLogs->isNotEmpty()) {
+                                        $firstLog = $dateLogs->first();
+                                        $originalDate = $firstLog->previous_date?->copy();
+                                        if ($originalDate) {
+                                            $originalDate->subDays($approvedDaysBefore($firstLog->created_at));
+                                        }
+                                    } else {
+                                        $originalDate = $dueDate?->copy();
+                                        if ($originalDate) {
+                                            $originalDate->subDays($approvedDaysBefore(null));
+                                        }
                                     }
 
+                                    $originalTarget = $originalDate ? $originalDate->format('d M Y') : 'Not Set';
+                                    $createdAtLabel = $record->created_at ? $record->created_at->format('d M Y') : '';
+
+                                    $events = collect();
+                                    foreach ($dateLogs as $log) {
+                                        $events->push([
+                                            'type' => 'date_change',
+                                            'at' => $log->created_at,
+                                            'item' => $log,
+                                        ]);
+                                    }
                                     foreach ($extensions as $ext) {
-                                        $statusColor = match ($ext->status) {
-                                            AuditExtensionStatus::APPROVED => 'background: #dcfce7; color: #166534;',
-                                            AuditExtensionStatus::REJECTED => 'background: #fee2e2; color: #991b1b;',
-                                            default => 'background: #fef3c7; color: #92400e;',
-                                        };
-                                        $statusLabel = e($ext->status?->getLabel() ?? 'Pending');
-                                        $reqBy = e($ext->requestedBy?->name ?? 'Staff');
-                                        $reason = e($ext->reason);
-                                        $notesHtml = $ext->review_notes
-                                            ? '<div style="margin-top: 4px; color: #4b5563;"><em>Manager note: '.e($ext->review_notes).'</em></div>'
-                                            : '';
-
-                                        $html .= "<div style=\"padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(128,128,128,0.2); margin-top: 6px; font-size: 12px;\">"
-                                            ."<div style=\"display: flex; justify-content: space-between; align-items: center; gap: 6px;\">"
-                                            ."<strong>+{$ext->requested_extra_days} day(s)</strong>"
-                                            ."<span style=\"padding: 1px 6px; border-radius: 9999px; font-size: 10px; font-weight: 700; {$statusColor}\">{$statusLabel}</span>"
-                                            .'</div>'
-                                            ."<div style=\"color: #6b7280; margin-top: 2px;\">By {$reqBy}</div>"
-                                            ."<div style=\"margin-top: 4px;\">{$reason}</div>"
-                                            .$notesHtml
-                                            .'</div>';
+                                        $events->push([
+                                            'type' => 'extension',
+                                            'at' => $ext->created_at,
+                                            'item' => $ext,
+                                        ]);
                                     }
+                                    $events = $events->sortBy(fn (array $e) => $e['at']?->timestamp ?? 0)->values();
+
+                                    $html = '<div style="border-left: 2px solid rgba(128,128,128,0.25); padding-left: 12px; margin-left: 4px; display: flex; flex-direction: column; gap: 8px; font-size: 12px;">';
+
+                                    $html .= '<div>'
+                                        .'<div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #6b7280;">Original Target Date</div>'
+                                        ."<div style=\"font-weight: 700;\">{$originalTarget}"
+                                        .($createdAtLabel ? " <span style=\"font-weight: 400; color: #6b7280;\">(Created {$createdAtLabel})</span>" : '')
+                                        .'</div>'
+                                        .'</div>';
+
+                                    foreach ($events as $event) {
+                                        if ($event['type'] === 'date_change') {
+                                            $log = $event['item'];
+                                            $prev = $log->previous_date ? $log->previous_date->format('d M Y') : 'Not Set';
+                                            $next = $log->new_date->format('d M Y');
+                                            $by = e($log->changedBy?->name ?? 'Manager');
+                                            $at = $log->created_at ? $log->created_at->format('d M Y, h:i A') : '';
+                                            $remark = e($log->remark);
+
+                                            $html .= '<div style="padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(128,128,128,0.2);">'
+                                                .'<div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">'
+                                                ."<strong>{$prev} &rarr; {$next}</strong>"
+                                                .'<span style="padding: 1px 6px; border-radius: 9999px; font-size: 10px; font-weight: 700; background: #e0f2fe; color: #0369a1;">Date Changed</span>'
+                                                .'</div>'
+                                                ."<div style=\"color: #6b7280; margin-top: 2px; font-size: 11px;\">By {$by}".($at ? " &bull; {$at}" : '').'</div>'
+                                                ."<div style=\"margin-top: 4px;\">{$remark}</div>"
+                                                .'</div>';
+                                        } else {
+                                            $ext = $event['item'];
+                                            $statusColor = match ($ext->status) {
+                                                AuditExtensionStatus::APPROVED => 'background: #dcfce7; color: #166534;',
+                                                AuditExtensionStatus::REJECTED => 'background: #fee2e2; color: #991b1b;',
+                                                default => 'background: #fef3c7; color: #92400e;',
+                                            };
+                                            $statusLabel = e($ext->status?->getLabel() ?? 'Pending');
+                                            $daysAdded = $ext->status === AuditExtensionStatus::APPROVED
+                                                && $ext->proposed_total_days !== null
+                                                && $ext->current_recommended_days !== null
+                                                ? max(1, (int) ($ext->proposed_total_days - $ext->current_recommended_days))
+                                                : (int) $ext->requested_extra_days;
+                                            $reqBy = e($ext->requestedBy?->name ?? 'Staff');
+                                            $at = $ext->created_at ? $ext->created_at->format('d M Y, h:i A') : '';
+                                            $reason = e($ext->reason);
+                                            $notesHtml = $ext->review_notes
+                                                ? '<div style="margin-top: 4px; color: #4b5563;"><em>Manager note: '.e($ext->review_notes).'</em></div>'
+                                                : '';
+
+                                            $html .= '<div style="padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(128,128,128,0.2);">'
+                                                .'<div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">'
+                                                ."<strong>Extension: +{$daysAdded} day(s)</strong>"
+                                                ."<span style=\"padding: 1px 6px; border-radius: 9999px; font-size: 10px; font-weight: 700; {$statusColor}\">{$statusLabel}</span>"
+                                                .'</div>'
+                                                ."<div style=\"color: #6b7280; margin-top: 2px; font-size: 11px;\">By {$reqBy}".($at ? " &bull; {$at}" : '').'</div>'
+                                                ."<div style=\"margin-top: 4px;\">{$reason}</div>"
+                                                .$notesHtml
+                                                .'</div>';
+                                        }
+                                    }
+
+                                    $html .= '<div style="padding-top: 2px;">'
+                                        .'<div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #6b7280;">Current Target Date</div>'
+                                        ."<div style=\"font-weight: 700;\">{$currentTarget} &bull; <span style=\"font-weight: 600;\">{$timeline}</span></div>"
+                                        .'</div>';
+
+                                    $html .= '</div>';
 
                                     return new HtmlString($html);
                                 }),
@@ -324,7 +481,10 @@ class AuditResource extends Resource
 
                         return 'success';
                     })
-                    ->description(fn (Audit $record) => $record->recommended_days ? "Target: {$record->recommended_days}d" : null),
+                    ->description(fn (Audit $record) => $record->recommended_date
+                        ? 'Target: '.$record->recommended_date->format('d M Y')
+                        : ($record->recommended_days ? "Target: {$record->recommended_days}d" : null))
+                    ->sortable(query: fn ($query, string $direction) => $query->orderBy('recommended_date', $direction)->orderBy('recommended_days', $direction)),
                 Tables\Columns\TextColumn::make('updated_at')
                     ->label('Last Updated')
                     ->dateTime()

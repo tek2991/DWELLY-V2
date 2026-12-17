@@ -277,14 +277,10 @@ class InvoicesAndBillsResourcesTest extends TestCase
         $this->assertTrue($this->accountant->can('billing.bill.pay'));
         $this->assertTrue($this->accountant->can('billing.invoice.post'));
 
-        // 3. Operations Manager can view and log bills/invoices, but cannot disburse payments
+        // 3. Operations Manager is blocked from Billing & Finance resources
         $this->actingAs($this->opsManager);
-        $this->assertTrue(InvoicesResource::canViewAny());
-        $this->assertTrue(BillsResource::canViewAny());
-        $this->assertTrue(InvoicesResource::canCreate());
-        $this->assertTrue(BillsResource::canCreate());
-        $this->assertTrue($this->opsManager->can('billing.bill.approve'));
-        $this->assertFalse($this->opsManager->can('billing.bill.pay'));
+        $this->assertFalse(InvoicesResource::canViewAny());
+        $this->assertFalse(BillsResource::canViewAny());
 
         // 4. Operations Executive (Field staff) is strictly blocked
         $this->actingAs($this->executive);

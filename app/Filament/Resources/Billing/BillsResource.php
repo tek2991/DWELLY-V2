@@ -31,6 +31,14 @@ class BillsResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Bills & Payables';
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        $user = auth()->user();
+
+        return static::canViewAny()
+            && ($user?->can('billing.access') || $user?->can('finance.access'));
+    }
+
     public static function canViewAny(): bool
     {
         $user = auth()->user();
@@ -38,7 +46,8 @@ class BillsResource extends Resource
             return false;
         }
 
-        return $user->can('viewAny', Bill::class);
+        return ($user->can('billing.access') || $user->can('finance.access'))
+            && $user->can('viewAny', Bill::class);
     }
 
     public static function canCreate(): bool

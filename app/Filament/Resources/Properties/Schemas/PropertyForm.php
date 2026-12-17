@@ -332,7 +332,9 @@ class PropertyForm
                                         Toggle::make('is_listed')
                                             ->label('Publicly Listed')
                                             ->helperText('Property appears in public search results and portals')
-                                            ->default(true),
+                                            ->default(true)
+                                            ->disabled(fn (?Model $record): bool => ! (auth()->user()?->can('manageListing', $record ?? Property::class) ?? false))
+                                            ->dehydrated(fn (?Model $record): bool => auth()->user()?->can('manageListing', $record ?? Property::class) ?? false),
 
                                         Toggle::make('is_promoted')
                                             ->label('Promote Property')

@@ -103,9 +103,15 @@ class MaintenanceExtensionRequest extends DomainModel
             $baseDays = (int) ($request->recommended_days ?? 0);
             $newTotalDays = $baseDays + $extraDays;
 
-            $request->update([
+            $updateData = [
                 'recommended_days' => $newTotalDays,
-            ]);
+            ];
+
+            if ($request->recommended_date) {
+                $updateData['recommended_date'] = $request->recommended_date->copy()->addDays($extraDays);
+            }
+
+            $request->update($updateData);
 
             $this->update([
                 'status' => MaintenanceExtensionStatus::APPROVED,

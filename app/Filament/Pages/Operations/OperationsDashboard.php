@@ -19,6 +19,8 @@ use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Opportunity\Enums\OpportunityStatus;
 use App\Domain\Opportunity\Models\Opportunity;
 use App\Domain\Property\Models\Property;
+use App\Domain\Property\Models\PropertyChangeRequest;
+use App\Domain\Property\Services\PropertyChangeRequestService;
 use App\Domain\Task\Enums\TaskStatus;
 use App\Domain\Task\Models\Task;
 use App\Filament\Resources\Operations\AuditResource;
@@ -34,6 +36,7 @@ use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Livewire\Attributes\Url;
 
 class OperationsDashboard extends Page
 {
@@ -49,6 +52,7 @@ class OperationsDashboard extends Page
 
     protected static ?string $title = 'Operations Command Center';
 
+    #[Url(as: 'tab')]
     public string $activeTab = 'maintenance';
 
     public string $search = '';
@@ -246,13 +250,25 @@ class OperationsDashboard extends Page
             ->whereBetween('end_date', [now()->subDays(7), now()->addDays(90)])
             ->count();
 
+        $propertyEditsCount = PropertyChangeRequest::query()->pending()->count();
+
         return [
             'pipeline' => $pipelineCount,
             'maintenance' => $maintenanceCount,
             'audits' => $auditsCount,
             'moveins_moveouts' => $moveInsCount + $deboardingsCount,
             'renewals' => $renewalsCount,
+            'property_edits' => $propertyEditsCount,
         ];
+    }
+
+    public function getPropertyEditsData()
+    {
+        return PropertyChangeRequest::query()
+            ->pending()
+            ->with(['property', 'requester'])
+            ->latest('submitted_at')
+            ->get();
     }
 
     public function getRenewalsData(): array
@@ -360,7 +376,7 @@ class OperationsDashboard extends Page
             MaintenanceStatus::CANCELLED,
         ]);
 
-        $allOpenTickets = (clone $openQuery)->get(['id', 'recommended_days', 'created_at', 'status', 'completed_at', 'resolved_at']);
+        $allOpenTickets = (clone $openQuery)->get(['id', 'recommended_days', 'recommended_date', 'created_at', 'status', 'completed_at', 'resolved_at']);
 
         $overdueCount = 0;
         $dueSoonCount = 0;
@@ -385,7 +401,7 @@ class OperationsDashboard extends Page
 
         // Active tickets list
         $tickets = (clone $openQuery)
-            ->with(['property', 'vendor', 'assignedInspector'])
+            ->with(['property', 'vendor', 'assignedInspector', 'dateLogs.changedBy', 'extensionRequests.requestedBy'])
             ->orderByRaw("CASE 
                 WHEN severity = 'emergency' THEN 1 
                 WHEN severity = 'high' THEN 2 
@@ -447,7 +463,7 @@ class OperationsDashboard extends Page
             AuditStatus::IN_REVIEW,
             AuditStatus::PARTIALLY_APPROVED,
         ])
-            ->with(['property', 'inspector', 'reviewer'])
+            ->with(['property', 'inspector', 'reviewer', 'dateLogs.changedBy', 'extensionRequests.requestedBy'])
             ->latest('updated_at')
             ->limit(10)
             ->get();
@@ -455,7 +471,7 @@ class OperationsDashboard extends Page
         $openAudits = Audit::whereNotIn('status', [
             AuditStatus::APPROVED,
             AuditStatus::COMPLETED,
-        ])->get(['id', 'recommended_days', 'scheduled_at', 'created_at', 'status', 'completed_at', 'approved_at']);
+        ])->get(['id', 'recommended_days', 'recommended_date', 'scheduled_at', 'created_at', 'status', 'completed_at', 'approved_at']);
 
         $overdueCount = 0;
         $dueSoonCount = 0;

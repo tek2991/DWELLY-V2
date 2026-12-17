@@ -88,11 +88,11 @@ class MaintenanceExecutiveRestrictionAndExtensionTest extends TestCase
             ->assertFormFieldIsDisabled('title')
             ->assertFormFieldIsDisabled('description')
             ->assertFormFieldIsDisabled('severity')
-            ->assertFormFieldIsDisabled('recommended_days')
+            ->assertFormFieldIsDisabled('recommended_date')
             ->assertFormFieldIsDisabled('assigned_inspector_id')
             ->fillForm([
                 'title' => 'Tampered Title',
-                'recommended_days' => 99,
+                'recommended_date' => now()->addDays(99)->toDateString(),
             ])
             ->call('save');
 

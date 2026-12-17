@@ -234,18 +234,17 @@ class SupplyAndOnboardingRbacTest extends TestCase
         $this->actingAs($this->owner);
         $this->assertTrue(PropertyFinancials::canAccess(['record' => $property->id]));
 
-        // 2. Supply Manager and Ops Manager have read-only terms view without unmasked bank details
+        // 2. Supply Manager, Ops Manager, Demand Manager, and Operations Executive are FORBIDDEN from viewing financials
         $this->actingAs($this->supplyManager);
-        $this->assertTrue(PropertyFinancials::canAccess(['record' => $property->id]));
+        $this->assertFalse(PropertyFinancials::canAccess(['record' => $property->id]));
         $this->assertFalse($this->supplyManager->can('property.bank.view_unmasked'));
         $this->assertFalse($this->supplyManager->can('property.bank.push'));
 
         $this->actingAs($this->opsManager);
-        $this->assertTrue(PropertyFinancials::canAccess(['record' => $property->id]));
+        $this->assertFalse(PropertyFinancials::canAccess(['record' => $property->id]));
         $this->assertFalse($this->opsManager->can('property.bank.view_unmasked'));
         $this->assertFalse($this->opsManager->can('property.bank.push'));
 
-        // 3. Demand Manager and Operations Executive are FORBIDDEN from viewing financials
         $this->actingAs($this->demandManager);
         $this->assertFalse(PropertyFinancials::canAccess(['record' => $property->id]));
 
@@ -291,6 +290,18 @@ class SupplyAndOnboardingRbacTest extends TestCase
 
         // Unauthorized: Operations Executive cannot view financials action & pricing relation
         $this->actingAs($this->opsExecutive);
+        $this->assertFalse(PricingVersionsRelationManager::canViewForRecord($property, EditProperty::class));
+        Livewire::test(ListProperties::class)
+            ->assertTableActionHidden('financials', $property);
+
+        // Unauthorized: Supply Manager cannot view financials action & pricing relation
+        $this->actingAs($this->supplyManager);
+        $this->assertFalse(PricingVersionsRelationManager::canViewForRecord($property, EditProperty::class));
+        Livewire::test(ListProperties::class)
+            ->assertTableActionHidden('financials', $property);
+
+        // Unauthorized: Operations Manager cannot view financials action & pricing relation
+        $this->actingAs($this->opsManager);
         $this->assertFalse(PricingVersionsRelationManager::canViewForRecord($property, EditProperty::class));
         Livewire::test(ListProperties::class)
             ->assertTableActionHidden('financials', $property);
@@ -405,9 +416,8 @@ class SupplyAndOnboardingRbacTest extends TestCase
         $this->actingAs($this->demandManager);
         $this->assertFalse($this->demandManager->can('update', $onboardingProp));
         $listComponent = Livewire::test(ListProperties::class)
-            ->assertTableActionHidden('onboarding', $onboardingProp);
-        $isListedCol = $listComponent->instance()->getTable()->getColumn('is_listed')->record($onboardingProp);
-        $this->assertTrue($isListedCol->isDisabled());
+            ->assertTableActionHidden('onboarding', $onboardingProp)
+            ->assertTableColumnHidden('is_listed');
         $listComponent->call('updateTableColumnState', 'is_listed', $onboardingProp->getKey(), true);
         $this->assertFalse((bool) $onboardingProp->fresh()->is_listed);
 
@@ -424,5 +434,76 @@ class SupplyAndOnboardingRbacTest extends TestCase
         // Operations Manager has property.structure.update post-activation
         $this->actingAs($this->opsManager);
         $this->assertTrue($rmLive->canMutateRooms());
+    }
+
+    public function test_property_listing_manage_permission_separates_listing_toggle_from_activation(): void
+    {
+        $org = \Tek2991\Accounting\Models\Organization::create([
+            'name' => 'Dwelly Living Private Limited',
+            'legal_name' => 'Dwelly Living Private Limited',
+        ]);
+        $branch = \App\Models\Branch::create([
+            'organization_id' => $org->id,
+            'name' => 'Guwahati Central',
+            'code' => 'GHY-01',
+            'city' => 'Guwahati',
+        ]);
+        foreach ([$this->opsManager, $this->cityManager, $this->owner] as $u) {
+            $u->branches()->syncWithoutDetaching([$branch->id]);
+        }
+
+        $property = Property::create([
+            'branch_id' => $branch->id,
+            'building_name' => 'Listing Gate Villa',
+            'status' => 'Vacant',
+            'is_listed' => false,
+        ]);
+        OnboardingProject::create(['property_id' => $property->id, 'status' => 'Activated']);
+
+        // Operations Manager can activate properties, but cannot manage public listing
+        $this->assertTrue($this->opsManager->can('activate', $property));
+        $this->assertFalse($this->opsManager->can('manageListing', $property));
+
+        // City Manager and Business Owner can manage public listing
+        $this->assertTrue($this->cityManager->can('manageListing', $property));
+        $this->assertTrue($this->owner->can('manageListing', $property));
+
+        // PropertiesTable is_listed column is hidden for Operations Manager
+        $this->actingAs($this->opsManager);
+        $opsList = Livewire::test(ListProperties::class)
+            ->assertTableColumnHidden('is_listed');
+        $opsList->call('updateTableColumnState', 'is_listed', $property->getKey(), true);
+        $this->assertFalse((bool) $property->fresh()->is_listed);
+
+        // PropertiesTable is_listed column is visible and enabled for City Manager
+        $this->actingAs($this->cityManager);
+        $cityList = Livewire::test(ListProperties::class)
+            ->assertTableColumnVisible('is_listed');
+        $cityCol = $cityList->instance()->getTable()->getColumn('is_listed')->record($property);
+        $this->assertFalse($cityCol->isDisabled());
+    }
+
+    public function test_directory_and_crm_navigation_is_restricted_to_owner_and_city_manager(): void
+    {
+        $resources = [
+            \App\Filament\Resources\Parties\PartyResource::class,
+            \App\Filament\Resources\CommunicationLogs\CommunicationLogResource::class,
+            \App\Filament\Resources\Operations\MOUResource::class,
+            \App\Filament\Resources\Operations\OpportunityResource::class,
+        ];
+
+        foreach ([$this->owner, $this->cityManager] as $allowed) {
+            $this->actingAs($allowed);
+            foreach ($resources as $resource) {
+                $this->assertTrue($resource::shouldRegisterNavigation(), "{$allowed->name} should see {$resource}");
+            }
+        }
+
+        foreach ([$this->supplyManager, $this->demandManager, $this->opsManager, $this->opsExecutive, $this->accountant] as $denied) {
+            $this->actingAs($denied);
+            foreach ($resources as $resource) {
+                $this->assertFalse($resource::shouldRegisterNavigation(), "{$denied->name} should not see {$resource}");
+            }
+        }
     }
 }

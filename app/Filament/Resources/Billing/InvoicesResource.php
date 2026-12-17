@@ -31,6 +31,14 @@ class InvoicesResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Invoices & Receivables';
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        $user = auth()->user();
+
+        return static::canViewAny()
+            && ($user?->can('billing.access') || $user?->can('finance.access'));
+    }
+
     public static function canViewAny(): bool
     {
         $user = auth()->user();
@@ -38,7 +46,8 @@ class InvoicesResource extends Resource
             return false;
         }
 
-        return $user->can('viewAny', Invoice::class);
+        return ($user->can('billing.access') || $user->can('finance.access'))
+            && $user->can('viewAny', Invoice::class);
     }
 
     public static function canCreate(): bool

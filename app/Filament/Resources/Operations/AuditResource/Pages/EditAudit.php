@@ -40,7 +40,7 @@ class EditAudit extends EditRecord
                 ->visible(fn () => $this->getRecord()->canReview() && (auth()->user()?->can('review', $this->getRecord()) ?? false))
                 ->url(fn () => AuditResource::getUrl('review', ['record' => $this->getRecord()])),
 
-            static::makeApproveExtensionAction(fn () => $this->getRecord(), fn () => $this->refreshFormData(['recommended_days'])),
+            static::makeApproveExtensionAction(fn () => $this->getRecord(), fn () => $this->refreshFormData(['recommended_date', 'recommended_days'])),
             static::makeRejectExtensionAction(fn () => $this->getRecord()),
 
             ActionGroup::make([
@@ -90,10 +90,12 @@ class EditAudit extends EditRecord
                     Placeholder::make('current_timeline_info')
                         ->label('Current Target')
                         ->content(function () use ($audit) {
-                            $days = $audit->recommended_days ? "{$audit->recommended_days} day(s)" : 'Not Set';
+                            $target = $audit->recommended_date
+                                ? $audit->recommended_date->format('d M Y')
+                                : ($audit->recommended_days ? "{$audit->recommended_days} day(s)" : 'Not Set');
                             $remaining = $audit->getDaysRemainingLabel();
 
-                            return "{$days} ({$remaining})";
+                            return "{$target} ({$remaining})";
                         }),
                     TextInput::make('requested_extra_days')
                         ->label('Additional Days Requested')
@@ -214,9 +216,14 @@ class EditAudit extends EditRecord
 
                 $pending->approve(auth()->user(), (int) $data['approved_extra_days'], $data['review_notes'] ?? null);
 
+                $fresh = $audit->fresh();
+                $updatedTarget = $fresh->recommended_date
+                    ? $fresh->recommended_date->format('d M Y')
+                    : "{$fresh->recommended_days} days";
+
                 Notification::make()
                     ->title('Extension Approved')
-                    ->body("Target audit days updated to {$audit->fresh()->recommended_days} days.")
+                    ->body("Target audit resolution updated to {$updatedTarget}.")
                     ->success()
                     ->send();
 

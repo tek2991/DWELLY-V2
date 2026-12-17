@@ -51,9 +51,9 @@
             <button 
                 type="button"
                 wire:click="setTab('maintenance')"
-                style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'maintenance' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
+                style="display: flex; align-items: center; gap: 0.375rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'maintenance' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
                 <x-filament::icon icon="heroicon-m-wrench-screwdriver" style="width: 1.125rem; height: 1.125rem; color: {{ $activeTab === 'maintenance' ? '#ef4444' : '#94a3b8' }};" />
-                <span>Maintenance & Works</span>
+                <span>Maintenance</span>
                 <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.1rem 0.4375rem; border-radius: 9999px; {{ $activeTab === 'maintenance' ? 'background: #fee2e2; color: #dc2626;' : 'background: #e2e8f0; color: #64748b;' }}">
                     {{ $tabCounts['maintenance'] }}
                 </span>
@@ -65,9 +65,9 @@
             <button 
                 type="button"
                 wire:click="setTab('audits')"
-                style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'audits' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
+                style="display: flex; align-items: center; gap: 0.375rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'audits' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
                 <x-filament::icon icon="heroicon-m-clipboard-document-check" style="width: 1.125rem; height: 1.125rem; color: {{ $activeTab === 'audits' ? '#a855f7' : '#94a3b8' }};" />
-                <span>Audits & Quality</span>
+                <span>Audits</span>
                 <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.1rem 0.4375rem; border-radius: 9999px; {{ $activeTab === 'audits' ? 'background: #f3e8ff; color: #7e22ce;' : 'background: #e2e8f0; color: #64748b;' }}">
                     {{ $tabCounts['audits'] }}
                 </span>
@@ -79,9 +79,9 @@
             <button 
                 type="button"
                 wire:click="setTab('moveins_moveouts')"
-                style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'moveins_moveouts' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
+                style="display: flex; align-items: center; gap: 0.375rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'moveins_moveouts' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
                 <x-filament::icon icon="heroicon-m-arrows-right-left" style="width: 1.125rem; height: 1.125rem; color: {{ $activeTab === 'moveins_moveouts' ? '#10b981' : '#94a3b8' }};" />
-                <span>Move-Ins & Deboardings</span>
+                <span>Move-Ins / Outs</span>
                 <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.1rem 0.4375rem; border-radius: 9999px; {{ $activeTab === 'moveins_moveouts' ? 'background: #ecfdf5; color: #059669;' : 'background: #e2e8f0; color: #64748b;' }}">
                     {{ $tabCounts['moveins_moveouts'] }}
                 </span>
@@ -93,9 +93,9 @@
             <button 
                 type="button"
                 wire:click="setTab('renewals')"
-                style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'renewals' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
+                style="display: flex; align-items: center; gap: 0.375rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'renewals' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
                 <x-filament::icon icon="heroicon-m-clock" style="width: 1.125rem; height: 1.125rem; color: {{ $activeTab === 'renewals' ? '#8b5cf6' : '#94a3b8' }};" />
-                <span>Renewals & Expirations</span>
+                <span>Renewals</span>
                 <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.1rem 0.4375rem; border-radius: 9999px; {{ $activeTab === 'renewals' ? 'background: #ede9fe; color: #7c3aed;' : 'background: #e2e8f0; color: #64748b;' }}">
                     {{ $tabCounts['renewals'] }}
                 </span>
@@ -107,11 +107,25 @@
             <button 
                 type="button"
                 wire:click="setTab('pipeline')"
-                style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'pipeline' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
+                style="display: flex; align-items: center; gap: 0.375rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'pipeline' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
                 <x-filament::icon icon="heroicon-m-building-office-2" style="width: 1.125rem; height: 1.125rem; color: {{ $activeTab === 'pipeline' ? '#0284c7' : '#94a3b8' }};" />
-                <span>Portfolio & Pipeline</span>
+                <span>Pipeline</span>
                 <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.1rem 0.4375rem; border-radius: 9999px; {{ $activeTab === 'pipeline' ? 'background: #e0f2fe; color: #0284c7;' : 'background: #e2e8f0; color: #64748b;' }}">
                     {{ $tabCounts['pipeline'] }}
+                </span>
+            </button>
+            @endif
+
+            <!-- Tab 6: Property Edits -->
+            @if(\App\Filament\Pages\Properties\PropertyChangeApprovals::canAccess() || \App\Filament\Resources\Properties\PropertyResource::canViewAny())
+            <button
+                type="button"
+                wire:click="setTab('property_edits')"
+                style="display: flex; align-items: center; gap: 0.375rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; transition: all 0.15s ease; {{ $activeTab === 'property_edits' ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.06); font-weight: 700;' : 'background: transparent; color: #64748b;' }}">
+                <x-filament::icon icon="heroicon-m-pencil-square" style="width: 1.125rem; height: 1.125rem; color: {{ $activeTab === 'property_edits' ? '#d97706' : '#94a3b8' }};" />
+                <span>Property Edits</span>
+                <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.1rem 0.4375rem; border-radius: 9999px; {{ $activeTab === 'property_edits' ? 'background: #fef3c7; color: #b45309;' : 'background: #e2e8f0; color: #64748b;' }}">
+                    {{ $tabCounts['property_edits'] ?? 0 }}
                 </span>
             </button>
             @endif
@@ -526,9 +540,78 @@
                                         </span>
                                     </td>
                                     <td style="padding: 0.625rem 0.5rem;">
-                                        <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 9999px; {{ $daysBadgeStyle }}">
-                                            {{ $ticket->getDaysRemainingLabel() }}
-                                        </span>
+                                        @php
+                                            $dueDate = $ticket->getDueDate();
+                                            $targetDateLabel = $dueDate ? $dueDate->format('d M Y') : 'Not Set';
+                                            $sortedDateLogs = $ticket->dateLogs->sortBy('created_at');
+                                            $sortedExtensions = $ticket->extensionRequests->sortBy('created_at');
+                                        @endphp
+                                        <div
+                                            x-data="{ open: false, top: 0, left: 0 }"
+                                            @mouseenter="const r = $el.getBoundingClientRect(); top = r.bottom + 8; left = r.left; open = true;"
+                                            @mouseleave="open = false"
+                                            style="display: inline-block; position: relative;"
+                                        >
+                                            <span style="cursor: default; font-size: 0.6875rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 9999px; {{ $daysBadgeStyle }}">
+                                                {{ $ticket->getDaysRemainingLabel() }}
+                                            </span>
+                                            <div
+                                                x-show="open"
+                                                x-cloak
+                                                x-transition.opacity.duration.150ms
+                                                :style="`position: fixed; top: ${top}px; left: ${left}px; z-index: 9999; pointer-events: none;`"
+                                            >
+                                                <div style="background: #ffffff; color: #1e293b; border: 1px solid #e2e8f0; padding: 0.625rem 0.75rem; border-radius: 0.625rem; box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08); font-size: 0.75rem; line-height: 1.45; min-width: 260px; max-width: 340px; white-space: normal;">
+                                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                                                        <span style="font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b;">Target Date</span>
+                                                        <span style="font-weight: 700; color: #0f172a;">{{ $targetDateLabel }}</span>
+                                                    </div>
+
+                                                    @foreach ($sortedDateLogs as $log)
+                                                        @php
+                                                            $prev = $log->previous_date ? $log->previous_date->format('d M Y') : 'Not Set';
+                                                            $next = $log->new_date->format('d M Y');
+                                                        @endphp
+                                                        <div style="margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid #f1f5f9;">
+                                                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                                                                <span style="font-weight: 600; color: #0f172a;">{{ $prev }} &rarr; {{ $next }}</span>
+                                                                <span style="font-size: 0.625rem; font-weight: 700; padding: 0.0625rem 0.375rem; border-radius: 9999px; background: #e0f2fe; color: #0369a1;">Date Changed</span>
+                                                            </div>
+                                                            <div style="margin-top: 0.1875rem; color: #475569; font-size: 0.6875rem;">{{ $log->remark }}</div>
+                                                        </div>
+                                                    @endforeach
+
+                                                    @foreach ($sortedExtensions as $ext)
+                                                        @php
+                                                            $statusLabel = $ext->status?->getLabel() ?? 'Pending';
+                                                            $daysAdded = $ext->status === \App\Domain\Maintenance\Enums\MaintenanceExtensionStatus::APPROVED
+                                                                && $ext->proposed_total_days !== null
+                                                                && $ext->current_recommended_days !== null
+                                                                ? max(1, (int) ($ext->proposed_total_days - $ext->current_recommended_days))
+                                                                : (int) $ext->requested_extra_days;
+                                                            $extPillStyle = match ($ext->status) {
+                                                                \App\Domain\Maintenance\Enums\MaintenanceExtensionStatus::APPROVED => 'background: #dcfce7; color: #166534;',
+                                                                \App\Domain\Maintenance\Enums\MaintenanceExtensionStatus::REJECTED => 'background: #fee2e2; color: #991b1b;',
+                                                                default => 'background: #fef3c7; color: #92400e;',
+                                                            };
+                                                        @endphp
+                                                        <div style="margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid #f1f5f9;">
+                                                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                                                                <span style="font-weight: 600; color: #0f172a;">Extension: +{{ $daysAdded }}d</span>
+                                                                <span style="font-size: 0.625rem; font-weight: 700; padding: 0.0625rem 0.375rem; border-radius: 9999px; {{ $extPillStyle }}">{{ $statusLabel }}</span>
+                                                            </div>
+                                                            <div style="margin-top: 0.1875rem; color: #475569; font-size: 0.6875rem;">{{ $ext->reason }}</div>
+                                                        </div>
+                                                    @endforeach
+
+                                                    @if ($sortedDateLogs->isEmpty() && $sortedExtensions->isEmpty())
+                                                        <div style="margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid #f1f5f9; color: #94a3b8; font-size: 0.6875rem;">
+                                                            No date changes or extensions.
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
                                     </td>
                                     <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $ticket->assignedInspector?->name ?? 'Unassigned' }}</td>
                                     <td style="padding: 0.625rem 0.5rem;">
@@ -756,9 +839,78 @@
                                         </span>
                                     </td>
                                     <td style="padding: 0.625rem 0.5rem;">
-                                        <span style="font-size: 0.6875rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 9999px; {{ $auditDaysBadgeStyle }}">
-                                            {{ $audit->getDaysRemainingLabel() }}
-                                        </span>
+                                        @php
+                                            $auditDueDate = $audit->getDueDate();
+                                            $auditTargetDateLabel = $auditDueDate ? $auditDueDate->format('d M Y') : 'Not Set';
+                                            $auditSortedDateLogs = $audit->dateLogs->sortBy('created_at');
+                                            $auditSortedExtensions = $audit->extensionRequests->sortBy('created_at');
+                                        @endphp
+                                        <div
+                                            x-data="{ open: false, top: 0, left: 0 }"
+                                            @mouseenter="const r = $el.getBoundingClientRect(); top = r.bottom + 8; left = r.left; open = true;"
+                                            @mouseleave="open = false"
+                                            style="display: inline-block; position: relative;"
+                                        >
+                                            <span style="cursor: default; font-size: 0.6875rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 9999px; {{ $auditDaysBadgeStyle }}">
+                                                {{ $audit->getDaysRemainingLabel() }}
+                                            </span>
+                                            <div
+                                                x-show="open"
+                                                x-cloak
+                                                x-transition.opacity.duration.150ms
+                                                :style="`position: fixed; top: ${top}px; left: ${left}px; z-index: 9999; pointer-events: none;`"
+                                            >
+                                                <div style="background: #ffffff; color: #1e293b; border: 1px solid #e2e8f0; padding: 0.625rem 0.75rem; border-radius: 0.625rem; box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08); font-size: 0.75rem; line-height: 1.45; min-width: 260px; max-width: 340px; white-space: normal;">
+                                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                                                        <span style="font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b;">Target Date</span>
+                                                        <span style="font-weight: 700; color: #0f172a;">{{ $auditTargetDateLabel }}</span>
+                                                    </div>
+
+                                                    @foreach ($auditSortedDateLogs as $log)
+                                                        @php
+                                                            $prev = $log->previous_date ? $log->previous_date->format('d M Y') : 'Not Set';
+                                                            $next = $log->new_date->format('d M Y');
+                                                        @endphp
+                                                        <div style="margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid #f1f5f9;">
+                                                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                                                                <span style="font-weight: 600; color: #0f172a;">{{ $prev }} &rarr; {{ $next }}</span>
+                                                                <span style="font-size: 0.625rem; font-weight: 700; padding: 0.0625rem 0.375rem; border-radius: 9999px; background: #e0f2fe; color: #0369a1;">Date Changed</span>
+                                                            </div>
+                                                            <div style="margin-top: 0.1875rem; color: #475569; font-size: 0.6875rem;">{{ $log->remark }}</div>
+                                                        </div>
+                                                    @endforeach
+
+                                                    @foreach ($auditSortedExtensions as $ext)
+                                                        @php
+                                                            $statusLabel = $ext->status?->getLabel() ?? 'Pending';
+                                                            $daysAdded = $ext->status === \App\Domain\Audit\Enums\AuditExtensionStatus::APPROVED
+                                                                && $ext->proposed_total_days !== null
+                                                                && $ext->current_recommended_days !== null
+                                                                ? max(1, (int) ($ext->proposed_total_days - $ext->current_recommended_days))
+                                                                : (int) $ext->requested_extra_days;
+                                                            $extPillStyle = match ($ext->status) {
+                                                                \App\Domain\Audit\Enums\AuditExtensionStatus::APPROVED => 'background: #dcfce7; color: #166534;',
+                                                                \App\Domain\Audit\Enums\AuditExtensionStatus::REJECTED => 'background: #fee2e2; color: #991b1b;',
+                                                                default => 'background: #fef3c7; color: #92400e;',
+                                                            };
+                                                        @endphp
+                                                        <div style="margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid #f1f5f9;">
+                                                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                                                                <span style="font-weight: 600; color: #0f172a;">Extension: +{{ $daysAdded }}d</span>
+                                                                <span style="font-size: 0.625rem; font-weight: 700; padding: 0.0625rem 0.375rem; border-radius: 9999px; {{ $extPillStyle }}">{{ $statusLabel }}</span>
+                                                            </div>
+                                                            <div style="margin-top: 0.1875rem; color: #475569; font-size: 0.6875rem;">{{ $ext->reason }}</div>
+                                                        </div>
+                                                    @endforeach
+
+                                                    @if ($auditSortedDateLogs->isEmpty() && $auditSortedExtensions->isEmpty())
+                                                        <div style="margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid #f1f5f9; color: #94a3b8; font-size: 0.6875rem;">
+                                                            No date changes or extensions.
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
                                     </td>
                                     <td style="padding: 0.625rem 0.5rem; color: #475569;">{{ $audit->inspector?->name ?? 'Unassigned' }}</td>
                                     <td style="padding: 0.625rem 0.5rem;">
@@ -1071,6 +1223,84 @@
                 </x-filament::section>
 
             </div>
+
+        @elseif ($activeTab === 'property_edits')
+            @php
+                $propertyEdits = $this->getPropertyEditsData();
+            @endphp
+
+            <x-filament::section>
+                <x-slot name="heading">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+                        <span>Pending Property Edit Queue ({{ $propertyEdits->count() }})</span>
+                        @if(\App\Filament\Pages\Properties\PropertyChangeApprovals::canAccess())
+                            <a href="{{ \App\Filament\Pages\Properties\PropertyChangeApprovals::getUrl() }}"
+                               style="font-size: 0.75rem; font-weight: 600; color: #0284c7; text-decoration: none;">
+                                Open Full Approval Queue &rarr;
+                            </a>
+                        @endif
+                    </div>
+                </x-slot>
+
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; text-align: left; border-collapse: collapse; font-size: 0.8125rem;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 0.75rem; text-transform: uppercase;">
+                                <th style="padding: 0.625rem 0.75rem;">Property</th>
+                                <th style="padding: 0.625rem 0.75rem;">Target</th>
+                                <th style="padding: 0.625rem 0.75rem;">Action</th>
+                                <th style="padding: 0.625rem 0.75rem;">Summary</th>
+                                <th style="padding: 0.625rem 0.75rem;">Submitted By</th>
+                                <th style="padding: 0.625rem 0.75rem;">Submitted</th>
+                                <th style="padding: 0.625rem 0.75rem; text-align: right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($propertyEdits as $editReq)
+                                <tr style="border-bottom: 1px solid #f1f5f9;">
+                                    <td style="padding: 0.75rem; font-weight: 600;">
+                                        @if ($editReq->property)
+                                            <a href="{{ \App\Filament\Resources\Properties\PropertyResource::getUrl('edit', ['record' => $editReq->property]) }}"
+                                               style="color: #0f172a; text-decoration: none;">
+                                                {{ $editReq->property->building_name }}
+                                            </a>
+                                            @if ($editReq->property->code)
+                                                <div style="font-size: 0.7rem; color: #64748b; font-family: monospace;">#{{ $editReq->property->code }}</div>
+                                            @endif
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
+                                    <td style="padding: 0.75rem;">{{ $editReq->target_label }}</td>
+                                    <td style="padding: 0.75rem;">{{ ucfirst($editReq->action) }}</td>
+                                    <td style="padding: 0.75rem; color: #475569;">{{ $editReq->summary }}</td>
+                                    <td style="padding: 0.75rem;">{{ $editReq->requester?->name ?? 'Unknown' }}</td>
+                                    <td style="padding: 0.75rem; color: #64748b;">{{ $editReq->submitted_at?->diffForHumans() }}</td>
+                                    <td style="padding: 0.75rem; text-align: right;">
+                                        @if (\App\Filament\Pages\Properties\PropertyChangeApprovals::canAccess())
+                                            <a href="{{ \App\Filament\Pages\Properties\PropertyChangeApprovals::getUrl() }}"
+                                               style="font-size: 0.75rem; font-weight: 600; color: #0284c7; text-decoration: none; padding: 0.25rem 0.625rem; background: #e0f2fe; border-radius: 0.375rem;">
+                                                Review &amp; Approve
+                                            </a>
+                                        @elseif ($editReq->property)
+                                            <a href="{{ \App\Filament\Resources\Properties\PropertyResource::getUrl('edit', ['record' => $editReq->property]) }}"
+                                               style="font-size: 0.75rem; font-weight: 600; color: #475569; text-decoration: none; padding: 0.25rem 0.625rem; background: #f1f5f9; border-radius: 0.375rem;">
+                                                View Property
+                                            </a>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="7" style="padding: 1.5rem; text-align: center; color: #64748b;">
+                                        No pending property edit requests.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </x-filament::section>
 
         @endif
 

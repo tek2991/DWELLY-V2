@@ -11,6 +11,7 @@ use App\Filament\Resources\Properties\Pages\PropertyFinancials;
 use App\Filament\Resources\Properties\RelationManagers\ActivitiesRelationManager;
 use App\Filament\Resources\Properties\RelationManagers\AmenitiesRelationManager;
 use App\Filament\Resources\Properties\RelationManagers\AuditsRelationManager;
+use App\Filament\Resources\Properties\RelationManagers\ChangeRequestsRelationManager;
 use App\Filament\Resources\Properties\RelationManagers\EstablishmentsRelationManager;
 use App\Filament\Resources\Properties\RelationManagers\InventoriesRelationManager;
 use App\Filament\Resources\Properties\RelationManagers\MaintenanceRequestsRelationManager;
@@ -95,6 +96,7 @@ class PropertyResource extends Resource
                 AuditsRelationManager::class,
             ]),
             ActivitiesRelationManager::class,
+            ChangeRequestsRelationManager::class,
         ];
     }
 

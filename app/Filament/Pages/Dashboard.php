@@ -7,6 +7,7 @@ use App\Filament\Widgets\DashboardCadenceOverviewWidget;
 use App\Filament\Widgets\DashboardQuickActionsWidget;
 use App\Filament\Widgets\MonthlyRevenueExpenseChartWidget;
 use App\Filament\Widgets\PendingAuditsWidget;
+use App\Filament\Widgets\PendingPropertyEditsWidget;
 use App\Filament\Widgets\PendingTasksWidget;
 use App\Filament\Widgets\PropertyGrowthChartWidget;
 use App\Filament\Widgets\PropertyStagesOverviewWidget;
@@ -31,7 +32,7 @@ class Dashboard extends BaseDashboard
         return [
             'default' => 1,
             'md' => 2,
-            'xl' => 3,
+            'xl' => 2,
         ];
     }
 
@@ -47,6 +48,7 @@ class Dashboard extends BaseDashboard
             TenantTurnoverChartWidget::class,
             UrgentMaintenanceWidget::class,
             PendingAuditsWidget::class,
+            PendingPropertyEditsWidget::class,
             PendingTasksWidget::class,
         ];
     }

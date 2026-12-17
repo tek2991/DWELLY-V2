@@ -13,10 +13,12 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use App\Filament\Resources\Properties\RelationManagers\Traits\StagesPropertyRelationChanges;
 
 class UtilitiesRelationManager extends RelationManager
 {
     use LocksDuringPropertyOnboarding;
+    use StagesPropertyRelationChanges;
 
     protected static string $relationship = 'utilities';
 
@@ -112,15 +114,15 @@ class UtilitiesRelationManager extends RelationManager
                     ]),
             ])
             ->headerActions([
-                CreateAction::make(),
+                $this->configureCreateAction(CreateAction::make()),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                $this->configureEditAction(EditAction::make()),
+                $this->configureDeleteAction(DeleteAction::make()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    $this->configureDeleteBulkAction(DeleteBulkAction::make()),
                 ]),
             ]);
     }

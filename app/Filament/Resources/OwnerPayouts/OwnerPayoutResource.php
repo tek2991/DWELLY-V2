@@ -53,6 +53,14 @@ class OwnerPayoutResource extends Resource
         ];
     }
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        $user = auth()->user();
+
+        return static::canViewAny()
+            && ($user?->can('payout.access') || $user?->can('billing.access') || $user?->can('finance.access'));
+    }
+
     public static function canViewAny(): bool
     {
         $user = auth()->user();
@@ -60,8 +68,8 @@ class OwnerPayoutResource extends Resource
             return false;
         }
 
-        return $user->can('payout.viewAny')
-            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Operations Manager', 'Supply Manager']);
+        return ($user->can('payout.access') || $user->can('billing.access') || $user->can('finance.access'))
+            && $user->can('payout.viewAny');
     }
 
     public static function canCreate(): bool

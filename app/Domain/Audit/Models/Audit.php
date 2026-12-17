@@ -38,6 +38,7 @@ class Audit extends DomainModel implements HasMedia
         'inspector_id',
         'scheduled_at',
         'recommended_days',
+        'recommended_date',
         'completed_at',
         'completed_by_id',
         'approved_at',
@@ -62,6 +63,7 @@ class Audit extends DomainModel implements HasMedia
         'status' => AuditStatus::class,
         'scheduled_at' => 'datetime',
         'recommended_days' => 'integer',
+        'recommended_date' => 'date',
         'completed_at' => 'datetime',
         'approved_at' => 'datetime',
         'submitted_at' => 'datetime',
@@ -74,7 +76,7 @@ class Audit extends DomainModel implements HasMedia
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['status', 'is_locked', 'recommended_days'])
+            ->logOnly(['status', 'is_locked', 'recommended_days', 'recommended_date'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }
@@ -272,8 +274,17 @@ class Audit extends DomainModel implements HasMedia
         return $this->hasMany(AuditExtensionRequest::class, 'audit_id')->latest();
     }
 
+    public function dateLogs(): HasMany
+    {
+        return $this->hasMany(AuditDateLog::class, 'audit_id')->latest();
+    }
+
     public function getDueDate(): ?\Carbon\Carbon
     {
+        if ($this->recommended_date) {
+            return $this->recommended_date->copy()->startOfDay();
+        }
+
         if ($this->recommended_days === null) {
             return null;
         }

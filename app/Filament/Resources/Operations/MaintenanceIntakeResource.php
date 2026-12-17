@@ -13,6 +13,7 @@ use App\Filament\Resources\Operations\MaintenanceIntakeResource\Pages\ListMainte
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
@@ -221,13 +222,11 @@ class MaintenanceIntakeResource extends Resource
                             ->default($record->reported_severity?->value ?? MaintenanceSeverity::MEDIUM->value)
                             ->required(),
 
-                        TextInput::make('recommended_days')
-                            ->label('Recommended Days')
-                            ->numeric()
-                            ->minValue(1)
-                            ->maxValue(365)
-                            ->suffix('days')
-                            ->placeholder('e.g. 5'),
+                        DatePicker::make('recommended_date')
+                            ->label('Recommended Date')
+                            ->native(false)
+                            ->minDate(now()->startOfDay())
+                            ->placeholder('Select target date'),
 
                         Select::make('assigned_inspector_id')
                             ->label('Assigned Staff / Inspector')

@@ -9,6 +9,7 @@ use App\Domain\Shared\Models\DomainModel;
 use App\Domain\Shared\Traits\BelongsToBranch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
@@ -408,5 +409,15 @@ class Property extends DomainModel
             'payables_due' => $balanceDueBills,
             'bills_count' => $billsCount,
         ];
+    }
+
+    public function changeRequests(): HasMany
+    {
+        return $this->hasMany(PropertyChangeRequest::class);
+    }
+
+    public function pendingChangeRequests(): HasMany
+    {
+        return $this->hasMany(PropertyChangeRequest::class)->where('status', 'pending');
     }
 }

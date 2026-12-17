@@ -143,6 +143,7 @@ class MaintenanceIntake extends DomainModel implements HasMedia
                 'description' => $overrides['description'] ?? $this->description,
                 'severity' => $overrides['severity'] ?? $this->reported_severity ?? MaintenanceSeverity::MEDIUM,
                 'recommended_days' => $overrides['recommended_days'] ?? null,
+                'recommended_date' => $overrides['recommended_date'] ?? null,
                 'reporter_type' => $overrides['reporter_type'] ?? $this->reporter_type ?? 'staff',
                 'assigned_inspector_id' => $overrides['assigned_inspector_id'] ?? $this->submitted_by_id,
                 'payer_type' => $overrides['payer_type'] ?? null,

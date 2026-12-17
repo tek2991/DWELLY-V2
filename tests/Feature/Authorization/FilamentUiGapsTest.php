@@ -204,13 +204,8 @@ class FilamentUiGapsTest extends TestCase
 
     public function test_financial_operations_hub_actions_are_hidden_from_operations_manager(): void
     {
-        Livewire::actingAs($this->opsManager)
-            ->test(FinancialOperationsHub::class)
-            ->assertActionHidden('recordDepositReceipt')
-            ->assertActionHidden('recordDepositPlacement')
-            ->assertActionHidden('recordDepositSettlement')
-            ->assertActionHidden('recordInvoicePayment')
-            ->assertActionHidden('recordBillPayment');
+        $this->actingAs($this->opsManager);
+        $this->assertFalse(FinancialOperationsHub::canAccess());
 
         Livewire::actingAs($this->accountant)
             ->test(FinancialOperationsHub::class)

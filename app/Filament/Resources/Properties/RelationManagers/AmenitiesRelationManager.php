@@ -19,11 +19,13 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use App\Filament\Resources\Properties\RelationManagers\Traits\StagesPropertyRelationChanges;
 use Illuminate\Validation\Rules\Unique;
 
 class AmenitiesRelationManager extends RelationManager
 {
     use LocksDuringPropertyOnboarding;
+    use StagesPropertyRelationChanges;
 
     protected static string $relationship = 'amenities';
 
@@ -67,7 +69,7 @@ class AmenitiesRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
-                CreateAction::make(),
+                $this->configureCreateAction(CreateAction::make()),
                 Action::make('bulkCreate')
                     ->label('Bulk Create')
                     ->icon('heroicon-o-squares-plus')
@@ -85,22 +87,25 @@ class AmenitiesRelationManager extends RelationManager
                         foreach ($data['amenities'] as $typeId) {
                             $existing = $property->amenities()->where('amenity_type_id', $typeId)->first();
                             if (! $existing) {
-                                $property->amenities()->create([
+                                $livewire->createOrStageRelationRecord([
                                     'amenity_type_id' => $typeId,
-                                ]);
+                                ], "Added amenity type #{$typeId}");
                             }
                         }
-                        Notification::make()->title('Amenities added successfully')->success()->send();
+                        Notification::make()
+                            ->title($livewire->requiresApprovalForOwner() ? 'Amenities submitted for approval' : 'Amenities added successfully')
+                            ->success()
+                            ->send();
                         $livewire->dispatch('refresh-onboarding-progress');
                     }),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                $this->configureEditAction(EditAction::make()),
+                $this->configureDeleteAction(DeleteAction::make()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    $this->configureDeleteBulkAction(DeleteBulkAction::make()),
                 ]),
             ]);
     }

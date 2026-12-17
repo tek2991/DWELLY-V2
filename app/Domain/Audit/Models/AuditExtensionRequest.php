@@ -103,9 +103,15 @@ class AuditExtensionRequest extends DomainModel
             $baseDays = (int) ($audit->recommended_days ?? 0);
             $newTotalDays = $baseDays + $extraDays;
 
-            $audit->update([
+            $updateData = [
                 'recommended_days' => $newTotalDays,
-            ]);
+            ];
+
+            if ($audit->recommended_date) {
+                $updateData['recommended_date'] = $audit->recommended_date->copy()->addDays($extraDays);
+            }
+
+            $audit->update($updateData);
 
             $this->update([
                 'status' => AuditExtensionStatus::APPROVED,

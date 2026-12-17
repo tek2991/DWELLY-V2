@@ -20,12 +20,14 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use App\Filament\Resources\Properties\RelationManagers\Traits\StagesPropertyRelationChanges;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
 class RoomsRelationManager extends RelationManager
 {
     use LocksDuringPropertyOnboarding;
+    use StagesPropertyRelationChanges;
 
     protected static string $relationship = 'rooms';
 
@@ -142,12 +144,14 @@ class RoomsRelationManager extends RelationManager
                         $property = $livewire->getOwnerRecord();
                         $definitionIds = $data['room_definition_ids'] ?? [];
                         foreach ($definitionIds as $defId) {
-                            $property->rooms()->firstOrCreate([
-                                'room_definition_id' => $defId,
-                            ]);
+                            if (! $property->rooms()->where('room_definition_id', $defId)->exists()) {
+                                $livewire->createOrStageRelationRecord([
+                                    'room_definition_id' => $defId,
+                                ], "Added room definition #{$defId}");
+                            }
                         }
                         Notification::make()
-                            ->title('Rooms added successfully')
+                            ->title($livewire->requiresApprovalForOwner() ? 'Rooms submitted for approval' : 'Rooms added successfully')
                             ->success()
                             ->send();
 
@@ -155,16 +159,16 @@ class RoomsRelationManager extends RelationManager
                     }),
             ])
             ->recordActions([
-                EditAction::make()
+                $this->configureEditAction(EditAction::make())
                     ->visible(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms())
                     ->authorize(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms()),
-                DeleteAction::make()
+                $this->configureDeleteAction(DeleteAction::make())
                     ->visible(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms())
                     ->authorize(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
+                    $this->configureDeleteBulkAction(DeleteBulkAction::make())
                         ->visible(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms())
                         ->authorize(fn (RelationManager $livewire): bool => ! $livewire->isReadOnly() && $livewire->canMutateRooms()),
                 ]),

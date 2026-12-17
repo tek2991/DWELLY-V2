@@ -198,7 +198,7 @@ class BillingAndAccountingRbacTest extends TestCase
         $this->assertTrue(FinancialOperationsHub::canAccess());
 
         $this->actingAs($this->opsManager);
-        $this->assertTrue(FinancialOperationsHub::canAccess()); // Ops Manager gets read-only receivables visibility
+        $this->assertFalse(FinancialOperationsHub::canAccess());
 
         $this->actingAs($this->supplyManager);
         $this->assertFalse(FinancialOperationsHub::canAccess());
@@ -360,7 +360,7 @@ class BillingAndAccountingRbacTest extends TestCase
         $this->assertFalse(OwnerPayoutResource::canCreate(), 'cityManager cannot create');
 
         $this->actingAs($this->supplyManager);
-        $this->assertTrue(OwnerPayoutResource::canViewAny(), 'supplyManager canViewAny');
+        $this->assertFalse(OwnerPayoutResource::canViewAny(), 'supplyManager cannot viewAny');
         $this->assertFalse(OwnerPayoutResource::canCreate(), 'supplyManager cannot create');
 
         $this->actingAs($this->demandManager);

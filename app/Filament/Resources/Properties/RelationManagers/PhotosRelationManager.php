@@ -16,11 +16,13 @@ use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use App\Filament\Resources\Properties\RelationManagers\Traits\StagesPropertyRelationChanges;
 use Illuminate\Support\Facades\Storage;
 
 class PhotosRelationManager extends RelationManager
 {
     use LocksDuringPropertyOnboarding;
+    use StagesPropertyRelationChanges;
 
     protected static string $relationship = 'photos';
 
@@ -76,9 +78,11 @@ class PhotosRelationManager extends RelationManager
                     ->searchable()
                     ->placeholder('No Title'),
                 Tables\Columns\ToggleColumn::make('is_featured')
-                    ->label('Featured'),
+                    ->label('Featured')
+                    ->updateStateUsing(fn ($record, bool $state) => $this->handleToggleColumnUpdate($record, 'is_featured', $state)),
                 Tables\Columns\ToggleColumn::make('is_visible')
-                    ->label('Visible'),
+                    ->label('Visible')
+                    ->updateStateUsing(fn ($record, bool $state) => $this->handleToggleColumnUpdate($record, 'is_visible', $state)),
             ])
             ->reorderable('order_column')
             ->defaultSort('order_column')
@@ -98,7 +102,7 @@ class PhotosRelationManager extends RelationManager
                     ->schema([
                         View::make('filament.forms.components.property-photos-lightbox'),
                     ]),
-                CreateAction::make(),
+                $this->configureCreateAction(CreateAction::make()),
             ])
             ->recordActions([
                 Action::make('inspectGallery')
@@ -113,12 +117,12 @@ class PhotosRelationManager extends RelationManager
                     ->schema([
                         View::make('filament.forms.components.property-photos-lightbox'),
                     ]),
-                EditAction::make(),
-                DeleteAction::make(),
+                $this->configureEditAction(EditAction::make()),
+                $this->configureDeleteAction(DeleteAction::make()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    $this->configureDeleteBulkAction(DeleteBulkAction::make()),
                 ]),
             ]);
     }

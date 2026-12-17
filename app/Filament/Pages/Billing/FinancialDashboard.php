@@ -42,11 +42,9 @@ class FinancialDashboard extends Page
             return false;
         }
 
-
-        // Allowed: Business Owner, City Manager, Accountant
-        // Forbidden: Operations Manager, Operations Executive, Demand Manager, Supply Manager
-        return $user->can('accounting.reports.view')
-            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant']);
+        return $user->can('finance.access')
+            || $user->can('billing.access')
+            || $user->can('accounting.reports.view');
     }
 
     public function setTab(string $tab): void
