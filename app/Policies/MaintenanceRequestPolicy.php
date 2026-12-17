@@ -12,8 +12,8 @@ class MaintenanceRequestPolicy
 
     public function before(User $user, string $ability): ?bool
     {
-        // 1. Chinese Wall: Supply Managers have ZERO access to maintenance requests
-        if ($user->hasRole('Supply Manager') && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'admin'])) {
+        // 1. Chinese Wall: Supply Managers have ZERO access to maintenance requests (except recording client payments)
+        if ($ability !== 'recordPayment' && $user->hasRole('Supply Manager') && ! $user->hasAnyRole(['Business Owner', 'City Manager', 'admin'])) {
             return false;
         }
 
@@ -85,6 +85,18 @@ class MaintenanceRequestPolicy
     {
         return $user->can('maintenance.sign_off')
             || $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
+    }
+
+    public function changeRecommendedDate(User $user, MaintenanceRequest $request): bool
+    {
+        return $user->hasAnyRole(['Business Owner', 'City Manager', 'Operations Manager']);
+    }
+
+    public function recordPayment(User $user, MaintenanceRequest $request): bool
+    {
+        // NOTE: Future refinement will scope Supply/Operations Managers to tickets they are responsible for.
+        return $user->can('maintenance.payment.record')
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Supply Manager', 'Operations Manager']);
     }
 
     public function delete(User $user, MaintenanceRequest $request): bool

@@ -140,6 +140,10 @@ trait HasMaintenanceQuotationWorkflowHeader
 
                     return response()->download($media->getPath(), $media->file_name);
                 }),
+
+            MaintenanceRequestResource::getRecordPaymentAction('recordQuotePayment', $record?->maintenanceRequest, $record?->id)
+                ->button()
+                ->size('sm'),
         ];
     }
 

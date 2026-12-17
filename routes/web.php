@@ -27,6 +27,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('billing.invoice.pdf');
     Route::get('/billing/invoices/{invoice}/payments/{payment}/receipt', [BillingDocumentController::class, 'downloadReceipt'])
         ->name('billing.receipt.pdf');
+    Route::get('/billing/maintenance-payments/{maintenancePayment}/receipt', [BillingDocumentController::class, 'downloadMaintenancePaymentReceipt'])
+        ->name('billing.maintenance_payment.receipt');
     Route::get('/billing/bills/{bill}/pdf', [BillingDocumentController::class, 'downloadBill'])
         ->name('billing.bill.pdf');
 

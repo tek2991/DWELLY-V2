@@ -73,6 +73,26 @@ class BillingDocumentController extends Controller
         return $pdf->stream("Receipt-{$payment->id}.pdf");
     }
 
+    public function downloadMaintenancePaymentReceipt(\App\Domain\Maintenance\Models\MaintenancePayment $maintenancePayment)
+    {
+        $maintenancePayment->loadMissing([
+            'maintenanceRequest.property',
+            'maintenanceRequest.mou.opportunity',
+            'maintenanceRequest.opportunity',
+            'clientQuote',
+            'party',
+            'paymentAccount',
+            'invoice',
+            'branch',
+        ]);
+
+        $pdf = Pdf::loadView('pdf.maintenance_payment_receipt', [
+            'payment' => $maintenancePayment,
+        ]);
+
+        return $pdf->stream("Receipt-{$maintenancePayment->receipt_number}.pdf");
+    }
+
     public function downloadBill(Bill $bill)
     {
         $bill->loadMissing(['items', 'contact']);

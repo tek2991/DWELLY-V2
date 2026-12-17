@@ -487,13 +487,36 @@ class MOUResource extends Resource
             });
     }
 
-    public static function getInitiateMaintenanceAction(string $name = 'initiateMaintenance'): Action
+    public static function getInitiateMaintenanceAction(string $name = 'initiateMaintenance', bool $allowCreate = false): Action
     {
-        return Action::make($name)
+        $action = Action::make($name)
             ->label('Initiate Maintenance')
             ->icon('heroicon-o-wrench-screwdriver')
-            ->color('warning')
-            ->visible(fn (?Mou $record) => (bool) ($record && $record->party_id))
+            ->color('warning');
+
+        if ($allowCreate) {
+            return $action
+                ->visible(fn (?Mou $record, Get $get): bool => (bool) (MaintenanceRequestResource::canCreate() && (
+                    ($record && $record->party_id)
+                    || (! $record && $get('party_id') && $get('opportunity_id'))
+                )))
+                ->url(function (?Mou $record, Get $get): string {
+                    if ($record) {
+                        $params = $record->property_id
+                            ? ['property_id' => $record->property_id]
+                            : ['mou_id' => $record->id];
+
+                        return MaintenanceRequestResource::getUrl('create', $params);
+                    }
+
+                    return MaintenanceRequestResource::getUrl('create', [
+                        'opportunity_id' => $get('opportunity_id'),
+                    ]);
+                });
+        }
+
+        return $action
+            ->visible(fn (?Mou $record) => (bool) ($record && $record->party_id && MaintenanceRequestResource::canCreate()))
             ->url(function (Mou $record): string {
                 $params = $record->property_id
                     ? ['property_id' => $record->property_id]
@@ -503,47 +526,112 @@ class MOUResource extends Resource
             });
     }
 
-    public static function getResolvePartyAction(string $name = 'resolveParty'): Action
+    public static function getResolvePartyAction(string $name = 'resolveParty', bool $allowCreate = false): Action
     {
-        return Action::make($name)
+        $action = Action::make($name)
             ->label('Resolve Party')
             ->icon('heroicon-o-users')
-            ->color('primary')
+            ->color('primary');
+
+        if ($allowCreate) {
+            $action
+                ->visible(fn (?Mou $record, Get $get) => ($record && ! $record->party_id && static::canEdit($record))
+                    || (! $record && ! $get('party_id') && static::canCreate()))
+                ->authorize(fn (?Mou $record): bool => ($record && static::canEdit($record)) || (! $record && static::canCreate()))
+                ->fillForm(function (?Mou $record, Get $get): array {
+                    if ($record) {
+                        return static::getResolvePartyFillData($record);
+                    }
+
+                    $opportunityId = $get('opportunity_id');
+                    $opportunity = $opportunityId ? \App\Domain\Opportunity\Models\Opportunity::find($opportunityId) : null;
+                    $panNumber = $get('kyc_documents.owner.pan.number');
+                    $aadhaarNumber = $get('kyc_documents.owner.aadhaar.number');
+                    $existingParty = $panNumber ? app(IdentityResolutionService::class)->findPartyByPan($panNumber) : null;
+
+                    if ($existingParty) {
+                        return [
+                            'action_type' => 'select_existing',
+                            'existing_party_id' => $existingParty->id,
+                            'party_type' => $existingParty->party_type ?? 'individual',
+                            'pan_number' => $panNumber,
+                            'aadhar_number' => $aadhaarNumber,
+                        ];
+                    }
+
+                    return [
+                        'action_type' => 'create_new',
+                        'party_type' => 'individual',
+                        'name' => $opportunity?->owner_name ?? '',
+                        'phone' => $opportunity?->owner_phone ?? '',
+                        'email' => $opportunity?->owner_email ?? '',
+                        'address' => $opportunity?->address ?? '',
+                        'pan_number' => $panNumber ?? '',
+                        'aadhar_number' => $aadhaarNumber ?? '',
+                    ];
+                })
+                ->form(static::getResolvePartyFormSchema())
+                ->action(function (?Mou $record, array $data, Get $get, Set $set) {
+                    if ($record) {
+                        app(MouService::class)->resolveParty($record, $data);
+                        $record->refresh();
+                        Notification::make()->title('Party Resolved')->success()->send();
+
+                        return;
+                    }
+
+                    $opportunityId = $get('opportunity_id');
+                    $opportunity = $opportunityId ? \App\Domain\Opportunity\Models\Opportunity::find($opportunityId) : null;
+                    $party = app(MouService::class)->resolveOrCreateParty($data, $opportunity);
+                    if ($opportunity) {
+                        $opportunity->update(['owner_party_id' => $party->id]);
+                    }
+                    $set('party_id', $party->id);
+                    Notification::make()->title('Party Resolved')->success()->send();
+                });
+
+            return $action;
+        }
+
+        return $action
             ->visible(fn (?Mou $record) => $record && ! $record->party_id && static::canEdit($record))
             ->authorize(fn (?Mou $record): bool => (bool) ($record && static::canEdit($record)))
-            ->fillForm(function (Mou $record): array {
-                $resolvedPan = $record->getResolvedPanNumber();
-                $existingParty = $resolvedPan ? app(IdentityResolutionService::class)->findPartyByPan($resolvedPan) : null;
-
-                if ($existingParty) {
-                    return [
-                        'action_type' => 'select_existing',
-                        'existing_party_id' => $existingParty->id,
-                        'party_type' => $existingParty->party_type ?? 'individual',
-                        'pan_number' => $resolvedPan,
-                        'aadhar_number' => $record->getResolvedAadhaarNumber(),
-                        'voter_id' => $record->getResolvedVoterId(),
-                    ];
-                }
-
-                return [
-                    'action_type' => 'create_new',
-                    'party_type' => 'individual',
-                    'name' => $record->opportunity?->owner_name ?? ($record->owner_details['name'] ?? ''),
-                    'phone' => $record->opportunity?->owner_phone ?? ($record->owner_details['phone'] ?? ''),
-                    'email' => $record->opportunity?->owner_email ?? ($record->owner_details['email'] ?? ''),
-                    'address' => $record->opportunity?->address ?? ($record->owner_details['address'] ?? ''),
-                    'pan_number' => $resolvedPan ?? ($record->owner_details['pan_number'] ?? ''),
-                    'aadhar_number' => $record->getResolvedAadhaarNumber() ?? ($record->owner_details['aadhar_number'] ?? ''),
-                    'voter_id' => $record->getResolvedVoterId() ?? ($record->owner_details['voter_id'] ?? ''),
-                ];
-            })
+            ->fillForm(fn (Mou $record): array => static::getResolvePartyFillData($record))
             ->form(static::getResolvePartyFormSchema())
             ->action(function (Mou $record, array $data) {
                 app(MouService::class)->resolveParty($record, $data);
                 $record->refresh();
                 Notification::make()->title('Party Resolved')->success()->send();
             });
+    }
+
+    protected static function getResolvePartyFillData(Mou $record): array
+    {
+        $resolvedPan = $record->getResolvedPanNumber();
+        $existingParty = $resolvedPan ? app(IdentityResolutionService::class)->findPartyByPan($resolvedPan) : null;
+
+        if ($existingParty) {
+            return [
+                'action_type' => 'select_existing',
+                'existing_party_id' => $existingParty->id,
+                'party_type' => $existingParty->party_type ?? 'individual',
+                'pan_number' => $resolvedPan,
+                'aadhar_number' => $record->getResolvedAadhaarNumber(),
+                'voter_id' => $record->getResolvedVoterId(),
+            ];
+        }
+
+        return [
+            'action_type' => 'create_new',
+            'party_type' => 'individual',
+            'name' => $record->opportunity?->owner_name ?? ($record->owner_details['name'] ?? ''),
+            'phone' => $record->opportunity?->owner_phone ?? ($record->owner_details['phone'] ?? ''),
+            'email' => $record->opportunity?->owner_email ?? ($record->owner_details['email'] ?? ''),
+            'address' => $record->opportunity?->address ?? ($record->owner_details['address'] ?? ''),
+            'pan_number' => $resolvedPan ?? ($record->owner_details['pan_number'] ?? ''),
+            'aadhar_number' => $record->getResolvedAadhaarNumber() ?? ($record->owner_details['aadhar_number'] ?? ''),
+            'voter_id' => $record->getResolvedVoterId() ?? ($record->owner_details['voter_id'] ?? ''),
+        ];
     }
 
     public static function getUpdatePartyAction(string $name = 'updateParty'): Action
@@ -834,8 +922,7 @@ class MOUResource extends Resource
                 ->readOnly(fn (?Mou $record) => (bool) $record?->getResolvedAadhaarNumber())
                 ->dehydrated(true)
                 ->helperText(fn (?Mou $record) => $record?->getResolvedAadhaarNumber() ? 'Pre-filled and locked from saved MOU KYC documents.' : null)
-                ->visible(fn (Get $get) => $get('action_type') === 'create_new' && $get('party_type') === 'individual')
-                ->required(fn (Get $get) => $get('action_type') === 'create_new' && $get('party_type') === 'individual'),
+                ->visible(fn (Get $get) => $get('action_type') === 'create_new' && $get('party_type') === 'individual'),
             Forms\Components\TextInput::make('voter_id')
                 ->label('Voter ID')
                 ->default(fn (?Mou $record) => $record?->getResolvedVoterId() ?? ($record?->owner_details['voter_id'] ?? null))
@@ -965,8 +1052,7 @@ class MOUResource extends Resource
                 ->readOnly(fn (?Mou $record) => (bool) $record?->getResolvedAadhaarNumber())
                 ->dehydrated(true)
                 ->helperText(fn (?Mou $record) => $record?->getResolvedAadhaarNumber() ? 'Pre-filled and locked from saved MOU KYC documents.' : null)
-                ->visible(fn (Get $get) => in_array($get('action_type'), ['update_current', 'create_new']) && $get('party_type') === 'individual')
-                ->required(fn (Get $get) => in_array($get('action_type'), ['update_current', 'create_new']) && $get('party_type') === 'individual'),
+                ->visible(fn (Get $get) => in_array($get('action_type'), ['update_current', 'create_new']) && $get('party_type') === 'individual'),
             Forms\Components\TextInput::make('voter_id')
                 ->label('Voter ID')
                 ->visible(fn (Get $get) => in_array($get('action_type'), ['update_current', 'create_new']) && $get('party_type') === 'individual'),

@@ -130,73 +130,85 @@ class MouService
         });
     }
 
-    public function resolveParty(Mou $mou, array $partyData): void
+    /**
+     * Resolve an existing party or create a new party (with owner profile) from modal form data.
+     */
+    public function resolveOrCreateParty(array $partyData, ?Opportunity $opportunity = null): \App\Domain\Party\Models\Party
     {
-        DB::transaction(function () use ($mou, $partyData) {
-            
+        return DB::transaction(function () use ($partyData, $opportunity) {
             if (($partyData['action_type'] ?? 'create_new') === 'select_existing') {
                 $party = \App\Domain\Party\Models\Party::findOrFail($partyData['existing_party_id']);
-                
+
                 // Ensure they have an OwnerProfile if they don't already
-                if (!$party->ownerProfile()->exists()) {
+                if (! $party->ownerProfile()->exists()) {
                     \App\Domain\Party\Models\OwnerProfile::create([
                         'party_id' => $party->id,
                     ]);
                 }
-            } else {
-                $party = \App\Domain\Party\Models\Party::create([
-                    'party_type' => $partyData['party_type'] === 'individual' ? 'individual' : 'organization',
-                    'display_name' => $partyData['party_type'] === 'individual' ? trim($partyData['name'] ?? '') : $partyData['legal_name'],
-                    'phone' => $partyData['phone'] ?? $mou->opportunity->owner_phone,
-                    'email' => $partyData['email'] ?? $mou->opportunity->owner_email,
-                    'state_id' => $partyData['state_id'] ?? null,
-                ]);
 
-                $stateName = isset($partyData['state_id']) ? \Tek2991\Accounting\Models\State::find($partyData['state_id'])?->name : null;
+                return $party;
+            }
 
-                if ($partyData['party_type'] === 'individual') {
-                    \App\Domain\Party\Models\PartyIndividual::create([
-                        'party_id' => $party->id,
-                        'name' => $partyData['name'],
-                        'parent_name' => $partyData['parent_name'] ?? null,
-                        'date_of_birth' => $partyData['date_of_birth'] ?? null,
-                        'gender' => $partyData['gender'] ?? null,
-                        'pan_number' => $partyData['pan_number'] ?? null,
-                        'aadhaar_number' => $partyData['aadhar_number'] ?? null,
-                        'voter_id' => $partyData['voter_id'] ?? null,
-                    ]);
-                } else {
-                    \App\Domain\Party\Models\PartyOrganization::create([
-                        'party_id' => $party->id,
-                        'legal_name' => $partyData['legal_name'],
-                        'pan' => $partyData['pan_number'] ?? null,
-                        'gstin' => $partyData['gst_number'] ?? null,
-                        'cin' => $partyData['cin'] ?? null,
-                        'contact_person_name' => $partyData['contact_person_name'] ?? null,
-                        'contact_person_phone' => $partyData['contact_person_phone'] ?? null,
-                    ]);
-                }
+            $party = \App\Domain\Party\Models\Party::create([
+                'party_type' => $partyData['party_type'] === 'individual' ? 'individual' : 'organization',
+                'display_name' => $partyData['party_type'] === 'individual' ? trim($partyData['name'] ?? '') : $partyData['legal_name'],
+                'phone' => $partyData['phone'] ?? $opportunity?->owner_phone,
+                'email' => $partyData['email'] ?? $opportunity?->owner_email,
+                'state_id' => $partyData['state_id'] ?? null,
+            ]);
 
-                if (!empty($partyData['address'])) {
-                    $baseType = $partyData['party_type'] === 'individual' ? 'residential' : 'registered_office';
-                    $types = [$baseType, 'billing', 'shipping'];
-                    
-                    foreach ($types as $type) {
-                        \App\Domain\Party\Models\PartyAddress::create([
-                            'party_id' => $party->id,
-                            'type' => $type,
-                            'address_line_1' => $partyData['address'],
-                            'state' => $stateName,
-                            'is_primary' => true,
-                        ]);
-                    }
-                }
+            $stateName = isset($partyData['state_id']) ? \Tek2991\Accounting\Models\State::find($partyData['state_id'])?->name : null;
 
-                // Create Owner Profile
-                \App\Domain\Party\Models\OwnerProfile::create([
+            if ($partyData['party_type'] === 'individual') {
+                \App\Domain\Party\Models\PartyIndividual::create([
                     'party_id' => $party->id,
+                    'name' => $partyData['name'],
+                    'parent_name' => $partyData['parent_name'] ?? null,
+                    'date_of_birth' => $partyData['date_of_birth'] ?? null,
+                    'gender' => $partyData['gender'] ?? null,
+                    'pan_number' => $partyData['pan_number'] ?? null,
+                    'aadhaar_number' => $partyData['aadhar_number'] ?? null,
+                    'voter_id' => $partyData['voter_id'] ?? null,
+                ]);
+            } else {
+                \App\Domain\Party\Models\PartyOrganization::create([
+                    'party_id' => $party->id,
+                    'legal_name' => $partyData['legal_name'],
+                    'pan' => $partyData['pan_number'] ?? null,
+                    'gstin' => $partyData['gst_number'] ?? null,
+                    'cin' => $partyData['cin'] ?? null,
+                    'contact_person_name' => $partyData['contact_person_name'] ?? null,
+                    'contact_person_phone' => $partyData['contact_person_phone'] ?? null,
                 ]);
             }
+
+            if (! empty($partyData['address'])) {
+                $baseType = $partyData['party_type'] === 'individual' ? 'residential' : 'registered_office';
+                $types = [$baseType, 'billing', 'shipping'];
+
+                foreach ($types as $type) {
+                    \App\Domain\Party\Models\PartyAddress::create([
+                        'party_id' => $party->id,
+                        'type' => $type,
+                        'address_line_1' => $partyData['address'],
+                        'state' => $stateName,
+                        'is_primary' => true,
+                    ]);
+                }
+            }
+
+            \App\Domain\Party\Models\OwnerProfile::create([
+                'party_id' => $party->id,
+            ]);
+
+            return $party;
+        });
+    }
+
+    public function resolveParty(Mou $mou, array $partyData): void
+    {
+        DB::transaction(function () use ($mou, $partyData) {
+            $party = $this->resolveOrCreateParty($partyData, $mou->opportunity);
 
             $ownerDetails = $this->getOwnerDetails($party, $mou->opportunity);
             $mouUpdateData = [

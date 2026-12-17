@@ -10,6 +10,8 @@ use App\Domain\Maintenance\Models\MaintenanceRequest;
 use App\Domain\Maintenance\Models\MaintenanceRequestDateLog;
 use App\Domain\Maintenance\Services\MaintenanceBillingService;
 use App\Domain\Mou\Models\Mou;
+use App\Domain\Opportunity\Enums\OpportunityStatus;
+use App\Domain\Opportunity\Models\Opportunity;
 use App\Domain\Property\Models\Property;
 use App\Filament\Resources\Billing\MaintenanceQuotationResource;
 use App\Filament\Resources\Operations\AuditResource;
@@ -18,6 +20,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -152,42 +155,99 @@ class MaintenanceRequestForm
                             // 📍 Section 1: Target Property & Context
                             Section::make('📍 Target Property & Context')
                                 ->schema([
-                                    Select::make('mou_id')
-                                        ->label('Pre-MOU Target (MOU / Opportunity)')
-                                        ->options(fn () => Mou::with('opportunity')
-                                            ->whereNotNull('party_id')
-                                            ->whereNull('property_id')
+                                    Hidden::make('owner_id'),
+
+                                    Radio::make('target_type')
+                                        ->label('Target Type')
+                                        ->options([
+                                            'property' => 'Onboarded Property',
+                                            'pre_mou' => 'Pre-MOU Opportunity',
+                                        ])
+                                        ->inline()
+                                        ->inlineLabel(false)
+                                        ->dehydrated(false)
+                                        ->live()
+                                        ->default(function (?MaintenanceRequest $record): string {
+                                            if ($record?->property_id) {
+                                                return 'property';
+                                            }
+
+                                            if ($record?->opportunity_id || $record?->mou_id || request()->query('opportunity_id') || request()->query('mou_id')) {
+                                                return 'pre_mou';
+                                            }
+
+                                            return 'property';
+                                        })
+                                        ->afterStateHydrated(function (Radio $component, ?MaintenanceRequest $record): void {
+                                            if ($record?->property_id) {
+                                                $component->state('property');
+                                            } elseif ($record?->opportunity_id || $record?->mou_id) {
+                                                $component->state('pre_mou');
+                                            }
+                                        })
+                                        ->disabled(fn ($record) => (bool) ($record && $record->isLocked()))
+                                        ->afterStateUpdated(function (?string $state, Set $set): void {
+                                            if ($state === 'property') {
+                                                $set('opportunity_id', null);
+                                                $set('mou_id', null);
+                                                $set('owner_id', null);
+                                            } elseif ($state === 'pre_mou') {
+                                                $set('property_id', null);
+                                            }
+                                        }),
+
+                                    Select::make('opportunity_id')
+                                        ->label('Pre-MOU Opportunity (No MOU Required)')
+                                        ->options(fn ($record) => Opportunity::with('ownerParty')
+                                            ->whereNotNull('owner_party_id')
+                                            ->where(function ($query) use ($record) {
+                                                $query->where(function ($q) {
+                                                    $q->whereNotIn('status', [
+                                                        OpportunityStatus::CONVERTED->value,
+                                                        OpportunityStatus::CLOSED_LOST->value,
+                                                    ])
+                                                    ->whereDoesntHave('mou', fn ($mouQuery) => $mouQuery->whereNotNull('property_id'));
+                                                });
+
+                                                if ($record?->opportunity_id) {
+                                                    $query->orWhere('id', $record->opportunity_id);
+                                                }
+                                            })
                                             ->latest()
                                             ->get()
-                                            ->mapWithKeys(fn ($m) => [
-                                                $m->id => "{$m->number} — ".($m->opportunity?->title ?: 'Untitled Opportunity'),
+                                            ->mapWithKeys(fn ($o) => [
+                                                $o->id => "{$o->number} — ".($o->title ?: 'Untitled Opportunity'),
                                             ]))
-                                        ->default(fn () => request()->query('mou_id'))
+                                        ->default(fn () => request()->query('opportunity_id') ?: (request()->query('mou_id') ? Mou::find(request()->query('mou_id'))?->opportunity_id : null))
                                         ->searchable()
                                         ->live()
-                                        ->visible(fn (Get $get, $record) => filled($get('mou_id')) || filled($record?->mou_id) || blank($get('property_id')))
+                                        ->visible(fn (Get $get): bool => $get('target_type') === 'pre_mou')
+                                        ->required(fn (Get $get): bool => $get('target_type') === 'pre_mou')
                                         ->disabled(fn ($record) => (bool) ($record && $record->isLocked()))
                                         ->afterStateUpdated(function ($state, Set $set) {
                                             if ($state) {
-                                                $mou = Mou::find($state);
-                                                if ($mou) {
-                                                    $set('opportunity_id', $mou->opportunity_id);
-                                                    $set('owner_id', $mou->party_id);
-                                                    if (! $mou->property_id) {
-                                                        $set('property_id', null);
-                                                    }
+                                                $opportunity = Opportunity::with('mou')->find($state);
+                                                if ($opportunity) {
+                                                    $set('owner_id', $opportunity->owner_party_id);
+                                                    $set('mou_id', $opportunity->mou?->id);
+                                                    $set('property_id', null);
                                                 }
                                             }
                                         })
-                                        ->helperText('For pre-MOU renovations, link the MOU with a resolved owner party. Once the MOU converts, the property is linked automatically.'),
+                                        ->helperText('For pre-MOU civil/renovation work where only basic owner details are resolved.'),
+
+                                    Hidden::make('mou_id')
+                                        ->default(fn () => request()->query('mou_id')),
 
                                     Select::make('property_id')
                                         ->label('Target Property')
                                         ->options(fn () => Property::all()->mapWithKeys(fn ($p) => [
                                             $p->id => ($p->code ? "{$p->code} - " : '').($p->building_name ?: "Property #{$p->id}"),
                                         ]))
+                                        ->default(fn () => request()->query('property_id'))
                                         ->searchable()
-                                        ->required(fn (Get $get) => blank($get('mou_id')))
+                                        ->visible(fn (Get $get): bool => $get('target_type') !== 'pre_mou')
+                                        ->required(fn (Get $get): bool => $get('target_type') !== 'pre_mou')
                                         ->live()
                                         ->disabled(fn ($record) => (bool) ($record && $record->isLocked()))
                                         ->afterStateUpdated(function ($state, Get $get, Set $set) {
@@ -210,7 +270,7 @@ class MaintenanceRequestForm
                                                 return '🔒 Locked: Target property cannot be changed because the quotation has been approved.';
                                             }
 
-                                            return 'Select an onboarded property, or leave blank if linking a Pre-MOU Target above.';
+                                            return 'Select an onboarded property for this maintenance ticket.';
                                         }),
 
                                     Placeholder::make('property_summary')
@@ -219,16 +279,20 @@ class MaintenanceRequestForm
                                         ->content(function (Get $get) {
                                             $propertyId = $get('property_id');
                                             $mouId = $get('mou_id');
+                                            $opportunityId = $get('opportunity_id');
 
-                                            if (! $propertyId && $mouId) {
-                                                $mou = Mou::with(['opportunity', 'party'])->find($mouId);
-                                                if (! $mou) {
+                                            if (! $propertyId && ($mouId || $opportunityId)) {
+                                                $mou = $mouId ? Mou::with(['opportunity', 'party'])->find($mouId) : null;
+                                                $opportunity = $mou?->opportunity ?? ($opportunityId ? Opportunity::with('ownerParty')->find($opportunityId) : null);
+                                                if (! $mou && ! $opportunity) {
                                                     return '';
                                                 }
 
-                                                $oppTitle = e($mou->opportunity?->title ?? 'Untitled Opportunity');
-                                                $address = e($mou->legal_terms['address'] ?? $mou->opportunity?->address ?? 'Address not specified');
-                                                $ownerName = e($mou->party?->display_name ?? 'Resolved Owner');
+                                                $targetLabel = $mou
+                                                    ? e($mou->number).' — '.e($opportunity?->title ?? 'Untitled Opportunity')
+                                                    : e($opportunity->number).' — '.e($opportunity->title ?: 'Untitled Opportunity');
+                                                $address = e($mou?->legal_terms['address'] ?? $opportunity?->address ?? 'Address not specified');
+                                                $ownerName = e($mou?->party?->display_name ?? $opportunity?->ownerParty?->display_name ?? $opportunity?->owner_name ?? 'Resolved Owner');
 
                                                 return new HtmlString(
                                                     '<div style="background-color: rgba(217, 119, 6, 0.05); border: 1px solid rgba(217, 119, 6, 0.25); border-radius: 8px; padding: 16px; font-size: 13px; color: inherit;">'.
@@ -237,7 +301,7 @@ class MaintenanceRequestForm
                                                     '<span style="padding: 2px 8px; font-size: 10px; border-radius: 4px; background: #d97706; color: #fff; font-weight: 600;">PRE-MOU</span>'.
                                                     '</div>'.
                                                     '<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">'.
-                                                    '<div><span style="color: rgba(128, 128, 128, 0.8); font-size: 11px;">MOU / Opportunity</span><br><strong>'.e($mou->number).' — '.$oppTitle.'</strong></div>'.
+                                                    '<div><span style="color: rgba(128, 128, 128, 0.8); font-size: 11px;">'.($mou ? 'MOU / Opportunity' : 'Opportunity').'</span><br><strong>'.$targetLabel.'</strong></div>'.
                                                     '<div><span style="color: rgba(128, 128, 128, 0.8); font-size: 11px;">Owner (Billing Party)</span><br><strong>'.$ownerName.'</strong></div>'.
                                                     '<div style="grid-column: span 2;"><span style="color: rgba(128, 128, 128, 0.8); font-size: 11px;">Site Address</span><br><strong>'.$address.'</strong></div>'.
                                                     '</div>'.

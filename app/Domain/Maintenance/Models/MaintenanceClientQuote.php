@@ -152,6 +152,11 @@ class MaintenanceClientQuote extends DomainModel implements HasMedia
         return $this->hasMany(MaintenanceClientQuoteItem::class, 'maintenance_client_quote_id')->orderBy('sort_order');
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(MaintenancePayment::class, 'maintenance_client_quote_id');
+    }
+
     public function vendorQuotes(): HasMany
     {
         return $this->hasMany(MaintenanceVendorQuote::class, 'maintenance_request_id', 'maintenance_request_id');

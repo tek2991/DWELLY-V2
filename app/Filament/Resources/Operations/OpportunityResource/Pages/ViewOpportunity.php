@@ -135,6 +135,8 @@ class ViewOpportunity extends ViewRecord
                     return redirect(MOUResource::getUrl('create', ['opportunity_id' => $record->id]));
                 }),
 
+            OpportunityResource::getInitiateMaintenanceAction(),
+
             Action::make('closeLost')
                 ->label('Close Lost')
                 ->icon('heroicon-o-x-circle')

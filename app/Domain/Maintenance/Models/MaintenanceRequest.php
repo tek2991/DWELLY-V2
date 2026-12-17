@@ -316,6 +316,39 @@ class MaintenanceRequest extends DomainModel implements HasMedia
         return $this->belongsTo(MaintenanceClientQuote::class, 'current_client_quote_id');
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(MaintenancePayment::class, 'maintenance_request_id');
+    }
+
+    public function getTotalInvoicedAmount(): float
+    {
+        $total = 0.0;
+        if ($this->ownerInvoice) {
+            $total += (float) $this->ownerInvoice->grand_total;
+        }
+        if ($this->tenantInvoice) {
+            $total += (float) $this->tenantInvoice->grand_total;
+        }
+
+        return round($total, 2);
+    }
+
+    public function getTotalPaidAmount(): float
+    {
+        $unlinkedPayments = (float) $this->payments()->whereNull('invoice_id')->sum('amount');
+        $invoicedPaid = 0.0;
+
+        if ($this->ownerInvoice) {
+            $invoicedPaid += (float) $this->ownerInvoice->amount_paid;
+        }
+        if ($this->tenantInvoice) {
+            $invoicedPaid += (float) $this->tenantInvoice->amount_paid;
+        }
+
+        return round($unlinkedPayments + $invoicedPaid, 2);
+    }
+
     public function isDirectRepair(): bool
     {
         return (bool) $this->is_direct_vendor;

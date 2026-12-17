@@ -468,6 +468,76 @@
                 @endif
             </div>
 
+            @php $uninvoicedMaint = $this->getUninvoicedMaintenanceCollections(); @endphp
+            @if($uninvoicedMaint->isNotEmpty())
+                <div style="margin-top: 1.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.875rem; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+                    <div style="padding: 0.875rem 1rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <div style="font-size: 0.875rem; font-weight: 700; color: #0f172a;">Pre-Invoice Maintenance Collections</div>
+                            <div style="font-size: 0.75rem; color: #64748b;">Collect upfront or milestone payments before the final invoice is raised.</div>
+                        </div>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.75rem;">
+                            <thead>
+                                <tr style="background: #f8fafc; color: #475569; font-weight: 700; border-bottom: 1px solid #e2e8f0; text-transform: uppercase; font-size: 0.6875rem; letter-spacing: 0.05em;">
+                                    <th style="padding: 0.75rem 1rem;">Ticket # & Job</th>
+                                    <th style="padding: 0.75rem 1rem;">Payer</th>
+                                    <th style="padding: 0.75rem 1rem;">Target</th>
+                                    <th style="padding: 0.75rem 1rem;">Active Quote</th>
+                                    <th style="padding: 0.75rem 1rem; text-align: right;">Paid to Date</th>
+                                    <th style="padding: 0.75rem 1rem; text-align: right;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($uninvoicedMaint as $item)
+                                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                                        <td style="padding: 0.75rem 1rem;">
+                                            <div style="font-weight: 700; color: #0f172a;">{{ $item['ticket_number'] }}</div>
+                                            <div style="color: #64748b; font-size: 0.6875rem;">{{ Str::limit($item['title'] ?? 'Maintenance Request', 45) }}</div>
+                                        </td>
+                                        <td style="padding: 0.75rem 1rem; color: #334155; font-weight: 600;">{{ $item['payer_name'] }}</td>
+                                        <td style="padding: 0.75rem 1rem;">
+                                            <div style="font-weight: 600; color: #334155;">{{ $item['target_label'] }}</div>
+                                            @if($item['is_pre_mou'])
+                                                <span style="display: inline-block; background: #fff7ed; color: #c2410c; font-size: 0.625rem; font-weight: 700; padding: 0.05rem 0.375rem; border-radius: 9999px; border: 1px solid #fed7aa;">Pre-MOU</span>
+                                            @endif
+                                        </td>
+                                        <td style="padding: 0.75rem 1rem;">
+                                            @if(!empty($item['quote_number']))
+                                                <div style="font-weight: 700; color: #1e40af;">{{ $item['quote_number'] }}</div>
+                                                <div style="color: #64748b; font-size: 0.6875rem;">₹{{ number_format($item['quote_total'] ?? 0, 2) }}</div>
+                                            @else
+                                                <span style="color: #94a3b8;">—</span>
+                                            @endif
+                                        </td>
+                                        <td style="padding: 0.75rem 1rem; text-align: right;">
+                                            <div style="font-weight: 800; font-size: 0.8125rem; color: #059669;">₹{{ number_format($item['total_paid'], 2) }}</div>
+                                            <div style="color: #64748b; font-size: 0.6875rem;">{{ $item['payment_count'] }} payment(s)</div>
+                                        </td>
+                                        <td style="padding: 0.75rem 1rem; text-align: right; white-space: nowrap;">
+                                            @if($item['latest_receipt_url'])
+                                                <a href="{{ $item['latest_receipt_url'] }}" target="_blank" style="font-size: 0.6875rem; font-weight: 700; color: #2563eb; background: #eff6ff; border: 1px solid #bfdbfe; padding: 0.25rem 0.625rem; border-radius: 0.375rem; text-decoration: none; margin-right: 0.375rem;">
+                                                    Receipt ({{ $item['latest_receipt_number'] }})
+                                                </a>
+                                            @endif
+                                            @if($this->canRecordMaintenancePayment())
+                                                <button
+                                                    type="button"
+                                                    wire:click="mountAction('recordMaintenancePayment', { maintenance_request_id: '{{ $item['id'] }}' })"
+                                                    style="font-size: 0.6875rem; font-weight: 700; color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 0.25rem 0.625rem; border-radius: 0.375rem; cursor: pointer;">
+                                                    Record Payment
+                                                </button>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endif
+
         <!-- Tab 3: Overdue Rent Demands Table -->
         @elseif($activeTab === 'rent_invoices' || $activeTab === 'rent_demands')
             @php $rentInvoices = $this->getRentDemands(); @endphp

@@ -233,6 +233,9 @@ class MaintenanceBillingService
                 $request->update(['owner_invoice_id' => (string) $invoice->id]);
             }
 
+            app(MaintenancePaymentService::class)->linkUnlinkedPaymentsToInvoice($request, $invoice, $party);
+            $invoice->refresh();
+
             return $invoice;
         });
     }

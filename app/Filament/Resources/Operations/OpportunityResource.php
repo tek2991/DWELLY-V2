@@ -10,6 +10,7 @@ use App\Filament\Resources\Operations\OpportunityResource\Schemas\OpportunityFor
 use App\Filament\Resources\Operations\OpportunityResource\Tables\OpportunitiesTable;
 use App\Filament\Resources\Properties\PropertyResource;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
@@ -39,7 +40,7 @@ class OpportunityResource extends Resource
         $user = auth()->user();
 
         return static::canViewAny()
-            && ($user?->hasRole(RoleName::BUSINESS_OWNER->value) || ($user?->can('opportunity.access') ?? false));
+            && ($user?->can('directory.access') ?? false);
     }
 
     public static function canViewAny(): bool
@@ -176,6 +177,27 @@ class OpportunityResource extends Resource
                         ]),
                 ])->columnSpan(['lg' => 1]),
             ])->columns(3);
+    }
+
+    public static function getInitiateMaintenanceAction(string $name = 'initiateMaintenance'): Action
+    {
+        return Action::make($name)
+            ->label('Initiate Maintenance')
+            ->icon('heroicon-o-wrench-screwdriver')
+            ->color('warning')
+            ->visible(fn (?Opportunity $record): bool => (bool) ($record && $record->owner_party_id && MaintenanceRequestResource::canCreate()))
+            ->url(function (Opportunity $record): string {
+                $mou = $record->mou;
+                if ($mou?->property_id) {
+                    $params = ['property_id' => $mou->property_id];
+                } elseif ($mou?->party_id) {
+                    $params = ['mou_id' => $mou->id];
+                } else {
+                    $params = ['opportunity_id' => $record->id];
+                }
+
+                return MaintenanceRequestResource::getUrl('create', $params);
+            });
     }
 
     public static function getPages(): array

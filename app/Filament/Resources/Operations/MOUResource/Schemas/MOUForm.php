@@ -6,6 +6,7 @@ use App\Domain\Geographic\Models\City;
 use App\Domain\Mou\Models\Mou;
 use App\Domain\Opportunity\Enums\MouStatus;
 use App\Domain\Opportunity\Models\FinancialModel;
+use App\Domain\Party\Models\Party;
 use App\Domain\Property\Models\UtilityProvider;
 use App\Domain\Shared\Enums\KycRequirementLevel;
 use App\Domain\Shared\Models\KycDocumentType;
@@ -16,6 +17,7 @@ use App\Filament\Resources\Properties\PropertyResource;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
@@ -49,15 +51,23 @@ class MOUForm
                             Section::make('📍 MOU Summary & Origin')
                                 ->key('mou_summary')
                                 ->headerActions([
-                                    MOUResource::getResolvePartyAction(),
+                                    MOUResource::getResolvePartyAction(allowCreate: true),
+                                    MOUResource::getInitiateMaintenanceAction(allowCreate: true),
                                 ])
                                 ->schema([
+                                    Hidden::make('party_id'),
                                     Select::make('opportunity_id')
                                         ->label('Source Opportunity')
                                         ->relationship('opportunity', 'title')
                                         ->searchable()
                                         ->preload()
                                         ->required()
+                                        ->live()
+                                        ->afterStateUpdated(function (?string $state, Set $set, string $operation): void {
+                                            if ($operation === 'create') {
+                                                $set('party_id', $state ? \App\Domain\Opportunity\Models\Opportunity::find($state)?->owner_party_id : null);
+                                            }
+                                        })
                                         ->disabled(fn (string $operation): bool => $operation !== 'create')
                                         ->hintAction(
                                             Action::make('viewOpportunity')
@@ -211,8 +221,8 @@ class MOUForm
                                                 ->icon('heroicon-m-pencil-square')
                                                 ->visible(fn (?Mou $record) => (bool) $record?->party && MOUResource::canEdit($record)),
                                         ])
-                                        ->content(function (?Mou $record): HtmlString {
-                                            $party = $record?->party;
+                                        ->content(function (?Mou $record, Get $get): HtmlString {
+                                            $party = $record?->party ?? ($get('party_id') ? Party::with(['individual', 'organization', 'addresses'])->find($get('party_id')) : null);
                                             if (! $party) {
                                                 return new HtmlString(
                                                     '<div style="background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 14px 16px; margin-top: 4px;">' .

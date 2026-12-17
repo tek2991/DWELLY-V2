@@ -274,10 +274,12 @@ class EditMaintenanceRequest extends EditRecord
                         Placeholder::make('current_timeline_info')
                             ->label('Current Target')
                             ->content(function () {
-                                $days = $this->record->recommended_days ? "{$this->record->recommended_days} day(s)" : 'Not Set';
+                                $target = $this->record->recommended_date
+                                    ? $this->record->recommended_date->format('d M Y')
+                                    : ($this->record->recommended_days ? "{$this->record->recommended_days} day(s)" : 'Not Set');
                                 $remaining = $this->record->getDaysRemainingLabel();
 
-                                return "{$days} ({$remaining})";
+                                return "{$target} ({$remaining})";
                             }),
                         TextInput::make('requested_extra_days')
                             ->label('Additional Days Requested')
@@ -464,13 +466,18 @@ class EditMaintenanceRequest extends EditRecord
 
                     $pending->approve(auth()->user(), (int) $data['approved_extra_days'], $data['review_notes'] ?? null);
 
+                    $fresh = $this->record->fresh();
+                    $updatedTarget = $fresh->recommended_date
+                        ? $fresh->recommended_date->format('d M Y')
+                        : "{$fresh->recommended_days} days";
+
                     Notification::make()
                         ->title('Extension Approved')
-                        ->body("Target resolution days updated to {$this->record->fresh()->recommended_days} days.")
+                        ->body("Target resolution updated to {$updatedTarget}.")
                         ->success()
                         ->send();
 
-                    $this->refreshFormData(['recommended_days']);
+                    $this->refreshFormData(['recommended_date', 'recommended_days']);
                 }),
 
             Action::make('rejectExtension')
@@ -512,6 +519,8 @@ class EditMaintenanceRequest extends EditRecord
                         ->warning()
                         ->send();
                 }),
+
+            MaintenanceRequestResource::getRecordPaymentAction('recordPaymentHeader', $this->record),
         ];
     }
 

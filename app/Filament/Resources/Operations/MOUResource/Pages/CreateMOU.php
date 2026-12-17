@@ -21,6 +21,7 @@ class CreateMOU extends CreateRecord
             if ($opportunity) {
                 $this->form->fill([
                     'opportunity_id' => $opportunity->id,
+                    'party_id' => $opportunity->owner_party_id,
                     'legal_terms' => [
                         'rent_amount' => $opportunity->expected_rent,
                         'address' => $opportunity->address,
@@ -63,6 +64,17 @@ class CreateMOU extends CreateRecord
 
         unset($data['legal_terms']['pricing_model']);
         
+        if (! empty($data['party_id'])) {
+            $party = \App\Domain\Party\Models\Party::find($data['party_id']);
+            $opportunity = ! empty($data['opportunity_id']) ? Opportunity::find($data['opportunity_id']) : null;
+            if ($party) {
+                $data['owner_details'] = array_merge(
+                    $data['owner_details'] ?? [],
+                    app(\App\Domain\Mou\Services\MouService::class)->getOwnerDetails($party, $opportunity)
+                );
+            }
+        }
+
         if (empty($data['is_signatory_different'])) {
             $party = !empty($data['party_id']) ? \App\Domain\Party\Models\Party::find($data['party_id']) : null;
             $opportunity = !empty($data['opportunity_id']) ? Opportunity::find($data['opportunity_id']) : null;
@@ -98,9 +110,15 @@ class CreateMOU extends CreateRecord
     {
         $mou = $this->record;
         if ($mou->opportunity) {
-            $mou->opportunity->update([
-                'status' => \App\Domain\Opportunity\Enums\OpportunityStatus::MOU_CREATED
-            ]);
+            $opportunityUpdates = [
+                'status' => \App\Domain\Opportunity\Enums\OpportunityStatus::MOU_CREATED,
+            ];
+
+            if ($mou->party_id && $mou->opportunity->owner_party_id !== $mou->party_id) {
+                $opportunityUpdates['owner_party_id'] = $mou->party_id;
+            }
+
+            $mou->opportunity->update($opportunityUpdates);
         }
     }
 

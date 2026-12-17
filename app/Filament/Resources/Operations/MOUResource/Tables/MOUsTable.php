@@ -136,6 +136,7 @@ class MOUsTable
 
                     MOUResource::getResolvePartyAction(),
                     MOUResource::getUpdatePartyAction(),
+                    MOUResource::getInitiateMaintenanceAction(),
 
                     MOUResource::getProvisionAccountingAction(),
                     MOUResource::getDraftAgreementAction(),

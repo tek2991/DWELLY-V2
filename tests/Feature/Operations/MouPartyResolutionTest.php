@@ -10,6 +10,7 @@ use App\Domain\Party\Models\Party;
 use App\Domain\Party\Models\PartyIndividual;
 use App\Domain\Party\Models\PartyOrganization;
 use App\Domain\Party\Services\IdentityResolutionService;
+use App\Filament\Resources\Operations\MOUResource\Pages\CreateMOU;
 use App\Filament\Resources\Operations\MOUResource\Pages\ViewMOU;
 use App\Models\User;
 use Database\Seeders\KycDocumentTypeSeeder;
@@ -282,5 +283,109 @@ class MouPartyResolutionTest extends TestCase
             'pan_number' => 'DEPVR1234K',
             'aadhaar_number' => '444455556666',
         ]);
+    }
+
+    public function test_resolve_party_action_is_visible_and_works_on_create_mou_page(): void
+    {
+        $this->seed(KycDocumentTypeSeeder::class);
+
+        $user = User::factory()->create();
+        $user->assignRole('Business Owner');
+        $this->actingAs($user);
+
+        $state = State::create(['country_id' => 1, 'name' => 'Karnataka', 'code' => 'KA']);
+
+        $opportunity = Opportunity::create([
+            'number' => 'OPP-CREATE-RES-001',
+            'title' => 'Test Opportunity Create MOU',
+            'owner_name' => 'Create Page Owner',
+            'owner_phone' => '9876500009',
+            'owner_email' => 'createowner@example.com',
+            'address' => '456 Create St',
+            'assigned_user_id' => $user->id,
+            'status' => OpportunityStatus::READY_FOR_MOU,
+        ]);
+
+        Livewire::withQueryParams(['opportunity_id' => $opportunity->id])
+            ->test(CreateMOU::class)
+            ->assertFormComponentActionVisible('mou_summary', 'resolveParty')
+            ->callFormComponentAction('mou_summary', 'resolveParty', [
+                'action_type' => 'create_new',
+                'party_type' => 'individual',
+                'name' => 'Create Page Owner',
+                'pan_number' => 'CRTPN1234K',
+                'aadhar_number' => '555566667777',
+                'phone' => '9876500009',
+                'email' => 'createowner@example.com',
+                'state_id' => $state->id,
+                'address' => '456 Create St',
+            ])
+            ->assertHasNoFormComponentActionErrors()
+            ->assertFormSet(fn (array $state): bool => ! empty($state['party_id']))
+            ->assertFormComponentActionDoesNotExist('mou_summary', 'resolveParty');
+
+        // Simulate refreshing the CreateMOU page: party remains resolved via opportunity.owner_party_id
+        $opportunity->refresh();
+        $this->assertNotNull($opportunity->owner_party_id);
+
+        Livewire::withQueryParams(['opportunity_id' => $opportunity->id])
+            ->test(CreateMOU::class)
+            ->assertFormSet(['party_id' => $opportunity->owner_party_id])
+            ->assertFormComponentActionDoesNotExist('mou_summary', 'resolveParty')
+            ->assertFormComponentActionVisible('mou_summary', 'initiateMaintenance')
+            ->assertSee('Create Page Owner');
+    }
+
+    public function test_aadhaar_number_is_optional_when_resolving_individual_party(): void
+    {
+        $this->seed(KycDocumentTypeSeeder::class);
+
+        $user = User::factory()->create();
+        $user->assignRole('Business Owner');
+        $this->actingAs($user);
+
+        $state = State::create(['country_id' => 1, 'name' => 'Karnataka', 'code' => 'KA']);
+
+        $opportunity = Opportunity::create([
+            'number' => 'OPP-OPT-AADHAAR-001',
+            'title' => 'Test Optional Aadhaar',
+            'owner_name' => 'Optional Aadhaar Owner',
+            'owner_phone' => '9876500010',
+            'owner_email' => 'optional@example.com',
+            'address' => '789 Optional St',
+            'assigned_user_id' => $user->id,
+            'status' => OpportunityStatus::READY_FOR_MOU,
+        ]);
+
+        $mou = Mou::create([
+            'number' => 'MOU-OPT-AADHAAR-001',
+            'opportunity_id' => $opportunity->id,
+            'status' => MouStatus::DRAFT,
+            'owner_name' => 'Optional Aadhaar Owner',
+            'owner_phone' => '9876500010',
+        ]);
+
+        Livewire::test(ViewMOU::class, ['record' => $mou->getKey()])
+            ->callFormComponentAction('mou_summary', 'resolveParty', [
+                'action_type' => 'create_new',
+                'party_type' => 'individual',
+                'name' => 'Optional Aadhaar Owner',
+                'phone' => '9876500010',
+                'email' => 'optional@example.com',
+                'state_id' => $state->id,
+                'address' => '789 Optional St',
+            ])
+            ->assertHasNoFormComponentActionErrors();
+
+        $mou->refresh();
+        $this->assertNotNull($mou->party_id);
+        $this->assertDatabaseHas('party_individuals', [
+            'party_id' => $mou->party_id,
+            'name' => 'Optional Aadhaar Owner',
+            'aadhaar_number' => null,
+        ]);
+
+        Livewire::test(ViewMOU::class, ['record' => $mou->getKey()])
+            ->assertFormComponentActionVisible('mou_summary', 'initiateMaintenance');
     }
 }

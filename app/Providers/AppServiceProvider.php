@@ -85,6 +85,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Opportunity::class, OpportunityPolicy::class);
         Gate::policy(Mou::class, MouPolicy::class);
         Gate::policy(Property::class, PropertyPolicy::class);
+        Gate::policy(\App\Domain\Property\Models\PropertyChangeRequest::class, \App\Policies\PropertyChangeRequestPolicy::class);
         Gate::policy(TenancyAgreement::class, TenancyAgreementPolicy::class);
         Gate::policy(Audit::class, AuditPolicy::class);
         Gate::policy(MaintenanceRequest::class, MaintenanceRequestPolicy::class);
@@ -96,6 +97,23 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(BankAccount::class, AccountingBankAccountPolicy::class);
         Gate::policy(Transaction::class, AccountingTransactionPolicy::class);
         Gate::policy(Invoice::class, InvoicePolicy::class);
+
+        Invoice::updated(function (Invoice $invoice): void {
+            if (
+                $invoice->wasChanged('status')
+                && $invoice->status === \Tek2991\Accounting\Enums\InvoiceStatus::Sent
+                && $invoice->reference_type === \App\Domain\Maintenance\Models\MaintenanceRequest::class
+                && $invoice->reference_id
+            ) {
+                $maintRequest = \App\Domain\Maintenance\Models\MaintenanceRequest::find($invoice->reference_id);
+                $partyId = $invoice->contact?->party_id;
+                $party = $partyId ? \App\Domain\Party\Models\Party::find($partyId) : null;
+                if ($maintRequest && $party) {
+                    app(\App\Domain\Maintenance\Services\MaintenancePaymentService::class)
+                        ->linkUnlinkedPaymentsToInvoice($maintRequest, $invoice, $party);
+                }
+            }
+        });
         Gate::policy(Bill::class, BillPolicy::class);
         Gate::policy(\App\Models\User::class, \App\Policies\UserPolicy::class);
         Gate::policy(\App\Models\Role::class, \App\Policies\RolePolicy::class);

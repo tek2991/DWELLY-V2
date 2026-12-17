@@ -7,6 +7,7 @@ use App\Domain\Finance\Models\OwnerPayout;
 use App\Domain\Finance\Services\RentBillingService;
 use App\Domain\Finance\Services\SecurityDepositService;
 use App\Domain\Maintenance\Models\MaintenanceRequest;
+use App\Domain\Maintenance\Services\MaintenancePaymentService;
 use App\Domain\Party\Models\Party;
 use App\Domain\Property\Models\Property;
 use BackedEnum;
@@ -138,6 +139,22 @@ class FinancialOperationsHub extends Page
 
         return $user->can('billing.receipt.record')
             || $user->hasAnyRole(['Business Owner', 'Accountant']);
+    }
+
+    public function canRecordMaintenancePayment(?MaintenanceRequest $request = null): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        if ($request) {
+            return $user->can('recordPayment', $request);
+        }
+
+        return $this->canRecordReceipt()
+            || $user->can('maintenance.payment.record')
+            || $user->hasAnyRole(['Business Owner', 'City Manager', 'Accountant', 'Supply Manager', 'Operations Manager']);
     }
 
     public function canPayBill(): bool
@@ -372,6 +389,72 @@ class FinancialOperationsHub extends Page
                     default => $collection,
                 };
             });
+    }
+
+    /**
+     * Get uninvoiced maintenance requests eligible for pre-invoice collections
+     */
+    public function getUninvoicedMaintenanceCollections(): Collection
+    {
+        $query = MaintenanceRequest::query()
+            ->with(['property', 'mou.opportunity', 'opportunity.ownerParty', 'owner', 'tenant', 'payments', 'currentClientQuote'])
+            ->whereNull('owner_invoice_id')
+            ->whereNull('tenant_invoice_id')
+            ->where('is_direct_vendor', false)
+            ->whereNotIn('status', ['cancelled'])
+            ->where(function ($q) {
+                $q->whereNotNull('owner_id')
+                    ->orWhereNotNull('tenant_id')
+                    ->orWhereHas('opportunity', fn ($oq) => $oq->whereNotNull('owner_party_id'))
+                    ->orWhereHas('mou', fn ($mq) => $mq->whereNotNull('party_id'));
+            })
+            ->where(function ($q) {
+                $q->whereHas('payments')
+                    ->orWhereNotNull('mou_id')
+                    ->orWhereNotNull('opportunity_id')
+                    ->orWhere('total_cost', '>', 0);
+            });
+
+        if (! empty($this->search)) {
+            $term = '%'.strtolower($this->search).'%';
+            $query->where(function ($q) use ($term) {
+                $q->where('ticket_number', 'like', $term)
+                    ->orWhere('title', 'like', $term);
+            });
+        }
+
+        if ($this->propertyFilter) {
+            $query->where('property_id', $this->propertyFilter);
+        }
+
+        return $query->latest()->get()
+            ->filter(fn (MaintenanceRequest $r) => ! $r->payer_type?->isDwellyAbsorbed())
+            ->map(function (MaintenanceRequest $r) {
+                $isPreMou = $r->isPreMou();
+                $payerName = $r->owner?->display_name
+                    ?? $r->tenant?->display_name
+                    ?? $r->opportunity?->ownerParty?->display_name
+                    ?? $r->mou?->party?->display_name
+                    ?? 'Owner';
+                $latestPayment = $r->payments->sortByDesc('payment_date')->first();
+
+                return [
+                    'id' => $r->id,
+                    'ticket_number' => $r->ticket_number,
+                    'title' => $r->title,
+                    'payer_name' => $payerName,
+                    'target_label' => $r->getTargetLabel(),
+                    'is_pre_mou' => $isPreMou,
+                    'quote_number' => $r->currentClientQuote?->quote_number,
+                    'quote_total' => $r->currentClientQuote ? (float) $r->currentClientQuote->total_amount : null,
+                    'total_paid' => $r->getTotalPaidAmount(),
+                    'payment_count' => $r->payments->count(),
+                    'latest_receipt_url' => $latestPayment ? route('billing.maintenance_payment.receipt', $latestPayment) : null,
+                    'latest_receipt_number' => $latestPayment?->receipt_number,
+                ];
+            })
+            ->when($this->maintenanceSubFilter === 'pre_mou', fn ($c) => $c->filter(fn ($i) => $i['is_pre_mou']))
+            ->values();
     }
 
     /**
@@ -828,6 +911,78 @@ class FinancialOperationsHub extends Page
                 Notification::make()
                     ->title('Payment Recorded')
                     ->body('Recorded payment of ₹'.number_format($data['amount'], 2)." for Invoice {$invoice->invoice_number}")
+                    ->success()
+                    ->send();
+            });
+    }
+
+    public function recordMaintenancePaymentAction(): Action
+    {
+        return Action::make('recordMaintenancePayment')
+            ->label('Record Maintenance Payment')
+            ->icon('heroicon-o-banknotes')
+            ->color('success')
+            ->visible(fn (): bool => $this->canRecordMaintenancePayment())
+            ->authorize(fn (): bool => $this->canRecordMaintenancePayment())
+            ->modalHeading('Record Payment Towards Maintenance')
+            ->modalWidth(Width::Large)
+            ->fillForm(fn (array $arguments): array => [
+                'maintenance_request_id' => $arguments['maintenance_request_id'] ?? null,
+                'payment_account_id' => Accounting::getDefaultBankAccountId(),
+                'payment_method' => 'bank_transfer',
+                'payment_date' => now()->toDateString(),
+            ])
+            ->form([
+                \Filament\Forms\Components\Hidden::make('maintenance_request_id')->required(),
+
+                TextInput::make('amount')
+                    ->label('Payment Amount')
+                    ->numeric()
+                    ->minValue(0.01)
+                    ->prefix('₹')
+                    ->required(),
+
+                Select::make('payment_account_id')
+                    ->label('Deposit To (Bank / Cash Account)')
+                    ->options(fn () => Account::bankAndCashOptionsWithDefault())
+                    ->default(fn () => Accounting::getDefaultBankAccountId())
+                    ->allowHtml()
+                    ->searchable()
+                    ->preload()
+                    ->required(),
+
+                Select::make('payment_method')
+                    ->label('Payment Mode')
+                    ->options([
+                        'bank_transfer' => 'Bank Transfer / NEFT / IMPS',
+                        'upi' => 'UPI',
+                        'cheque' => 'Cheque',
+                        'cash' => 'Cash',
+                    ])
+                    ->default('bank_transfer')
+                    ->required(),
+
+                DatePicker::make('payment_date')
+                    ->label('Payment Date')
+                    ->default(now())
+                    ->required(),
+
+                TextInput::make('reference')
+                    ->label('Transaction Reference / UTR')
+                    ->placeholder('e.g. UTR12345678'),
+
+                Textarea::make('notes')
+                    ->label('Payment Remarks'),
+            ])
+            ->action(function (array $data, MaintenancePaymentService $service) {
+                $maintRequest = MaintenanceRequest::findOrFail($data['maintenance_request_id']);
+                abort_unless($this->canRecordMaintenancePayment($maintRequest), 403, 'Unauthorized to record maintenance payment.');
+
+                $payment = $service->recordPayment($maintRequest, $data);
+
+                Notification::make()
+                    ->title('Maintenance Payment Recorded')
+                    ->body("Receipt {$payment->receipt_number} generated for ₹".number_format((float) $payment->amount, 2).'.')
                     ->success()
                     ->send();
             });

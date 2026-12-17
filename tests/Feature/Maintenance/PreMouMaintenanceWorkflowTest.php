@@ -15,12 +15,16 @@ use App\Domain\Mou\Services\MouService;
 use App\Domain\Opportunity\Enums\MouStatus;
 use App\Domain\Opportunity\Enums\OpportunityStatus;
 use App\Domain\Opportunity\Models\Opportunity;
+use App\Domain\Party\Models\Party;
 use App\Domain\Property\Services\PropertyOnboardingService;
 use App\Filament\Pages\Billing\FinancialOperationsHub;
+use App\Filament\Resources\Operations\MaintenanceRequestResource\Pages\CreateMaintenanceRequest;
+use App\Filament\Resources\Operations\OpportunityResource\Pages\ViewOpportunity;
 use App\Models\Branch;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tek2991\Accounting\Database\Seeders\DefaultChartOfAccountsSeeder;
 use Tek2991\Accounting\Models\Organization;
 use Tests\TestCase;
@@ -168,5 +172,76 @@ class PreMouMaintenanceWorkflowTest extends TestCase
         $this->assertNotNull($updatedFound);
         $this->assertFalse($updatedFound['is_pre_mou']);
         $this->assertSame('Sunrise Villa Renovation Lead', $updatedFound['property_name']);
+    }
+
+    public function test_opportunity_based_pre_mou_maintenance_without_mou_record(): void
+    {
+        $party = Party::create([
+            'party_type' => 'individual',
+            'display_name' => 'Contracting Owner',
+            'phone' => '9876540001',
+            'email' => 'contract@example.com',
+        ]);
+
+        $opportunity = Opportunity::create([
+            'branch_id' => $this->branch->id,
+            'number' => 'OPP-PREMOU-002',
+            'title' => 'Pre-MOU Civil Work Lead',
+            'status' => OpportunityStatus::READY_FOR_MOU,
+            'owner_name' => 'Contracting Owner',
+            'owner_phone' => '9876540001',
+            'owner_email' => 'contract@example.com',
+            'owner_party_id' => $party->id,
+            'address' => '100 Civil Lane, Bengaluru',
+            'expected_rent' => 40000,
+        ]);
+
+        $convertedOpportunity = Opportunity::create([
+            'branch_id' => $this->branch->id,
+            'number' => 'OPP-CONVERTED-001',
+            'title' => 'Already Converted Lead',
+            'status' => OpportunityStatus::CONVERTED,
+            'owner_name' => 'Contracting Owner',
+            'owner_phone' => '9876540001',
+            'owner_party_id' => $party->id,
+        ]);
+
+        Livewire::test(ViewOpportunity::class, ['record' => $opportunity->getKey()])
+            ->assertActionVisible('initiateMaintenance');
+
+        Livewire::withQueryParams(['opportunity_id' => $opportunity->id])
+            ->test(CreateMaintenanceRequest::class)
+            ->assertDontSee('OPP-CONVERTED-001')
+            ->assertFormSet([
+                'target_type' => 'pre_mou',
+                'opportunity_id' => $opportunity->id,
+            ])
+            ->assertFormFieldIsVisible('opportunity_id')
+            ->assertFormFieldIsHidden('property_id')
+            ->fillForm([
+                'target_type' => 'property',
+            ])
+            ->assertFormFieldIsVisible('property_id')
+            ->assertFormFieldIsHidden('opportunity_id')
+            ->assertFormSet([
+                'opportunity_id' => null,
+            ])
+            ->fillForm([
+                'target_type' => 'pre_mou',
+                'opportunity_id' => $opportunity->id,
+                'title' => 'Bathroom Waterproofing Before MOU',
+                'description' => 'Civil contractor work prior to MOU signing.',
+                'severity' => MaintenanceSeverity::MEDIUM->value,
+                'payer_type' => 'owner',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $request = MaintenanceRequest::where('opportunity_id', $opportunity->id)->first();
+        $this->assertNotNull($request);
+        $this->assertNull($request->mou_id);
+        $this->assertNull($request->property_id);
+        $this->assertSame($party->id, $request->owner_id);
+        $this->assertTrue($request->isPreMou());
     }
 }
